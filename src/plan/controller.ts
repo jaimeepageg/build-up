@@ -84,6 +84,8 @@ export class PlanController {
     if (this.toolValue === 'draw') {
       return;
     }
+    // A press while a drag is still live means its release was lost: end it where it is.
+    this.cancelDrag();
     this.selectionAtPress = this.selection;
     const hit = hitTest(this.plan, p, tolMm, this.solution ?? undefined);
     if (!hit) {
@@ -172,6 +174,11 @@ export class PlanController {
     this.selection = null;
     this.onChange({kind: 'topology'});
     return true;
+  }
+
+  /** End a drag without its drop: the dragged node or wall stays where it was last moved. */
+  cancelDrag(): void {
+    this.drag = null;
   }
 
   /** A run has its start but no wall yet; its first wall and its start make one undo step. */

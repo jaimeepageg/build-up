@@ -19,7 +19,7 @@ It is written in TypeScript with no geometry, CSG or triangulation library. thre
 - **Plan view:** draws the snap grid when snapping is on, a scale bar, a section mark with arrows pointing into the half that is kept, and "start" and "end" at the selected wall's ends. The wheel zooms; the middle button, or Space with the left button, pans. Keys: V selects, D draws, F fits the plan, Escape ends a chain, Delete or Backspace removes the selected wall, ⌘Z or Ctrl+Z undoes, and ⇧⌘Z or Ctrl+Y redoes.
 - **3D view:** drag to orbit, scroll to zoom; "Reset view" frames the whole house again.
 - **Undo:** every finished edit is one step: a drag, a wall drawn (with the click that started it), a delete, a panel change, or loading the sample. The last 100 are kept.
-- **Autosave:** the plan is saved to the browser after every change.
+- **Autosave:** the plan is saved to the browser after every finished edit: a drag is saved when it ends, and a run being drawn once it has its first wall.
 - **Fonts:** Barlow and Barlow Condensed, loaded from Google Fonts; without them the page falls back to the system font.
 
 ## Commands
@@ -77,7 +77,7 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 
 ### `src/render3d`: drawing
 
-- One mesh per wall per zone. Meshes and their buffers are reused between rebuilds and hidden rather than destroyed when a layer vanishes, so dragging doesn't flicker and allocates almost nothing: a buffer is only replaced, with headroom, when a layer's geometry outgrows it.
+- One mesh per wall per zone, made at a full rebuild even for a layer that is empty then, and hidden rather than destroyed when a layer vanishes. A drag therefore creates and removes no meshes and doesn't flicker. A mesh's buffer is reused too, and only replaced, with headroom, when the layer's geometry outgrows it.
 - Peel from either side, explode, and hiding layers by material are view settings that don't rebuild geometry.
 - **Section plane:** every layer piece is cut by the plane as a solid, and each cut face is filled by its own cap mesh. Nothing is hidden with three.js clipping planes.
   - Caps are hatched by material in a shader. The pattern depends only on position along the plane, so it runs on unbroken across walls of the same material.
@@ -99,7 +99,7 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 
 ### `src/ui`: the page
 
-`App` lays out the page, owns the plan and its solution, and wires the toolbar, panel, plan view and 3D view together. Input events only mark what changed; once per animation frame it solves at most once: an incremental rebuild for moved nodes, a full solve for anything else. It then updates the meshes, saves, and redraws. The panel only rebuilds a section when its content changes, so a drag doesn't close an open dropdown. The UI decides nothing about geometry or junctions: the section presets and the section mark come from `src/render3d/convert`, and the panel's reasons come from the solver's flags.
+`App` lays out the page, owns the plan and its solution, and wires the toolbar, panel, plan view and 3D view together. Input events only mark what changed; once per animation frame it solves at most once: an incremental rebuild for moved nodes, a full solve for anything else. Undo, redo and loading the sample swap in a whole plan and solve it straight away. It then updates the meshes, saves, and redraws. The panel only rebuilds a section when its content changes, so a drag doesn't close an open dropdown. The UI decides nothing about geometry or junctions: the section presets and the section mark come from `src/render3d/convert`, and the panel's reasons come from the solver's flags.
 
 ## Known limitations
 

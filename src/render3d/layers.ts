@@ -127,12 +127,20 @@ export class LayerMeshes {
         const key = `${id}:${z}`;
         const material = buildUp.layers.find(l => l.fn === ZONES[z])?.material;
         const pieces = wallSol.zones[z];
-        if (!material || !pieces.length) {
-          // Keep the mesh for when the layer comes back; applyView hides it.
+        if (!material) {
+          // The build-up has no layer here; only a build-up change, a full rebuild, brings one.
           const layer = this.info.get(key);
           if (layer) {
             layer.hasGeometry = false;
           }
+          continue;
+        }
+        if (!pieces.length) {
+          // Make the mesh now, empty and hidden, so a drag that grows this layer back creates
+          // nothing; an existing one is kept for the same reason.
+          const mesh = this.meshFor(key, material);
+          this.info.set(key, {wallId: id, zone: z, material, hasGeometry: false});
+          capOf(mesh).visible = false;
           continue;
         }
         const {bodyFaces, caps} = sectionPieces(

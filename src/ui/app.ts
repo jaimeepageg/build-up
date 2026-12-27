@@ -317,12 +317,24 @@ export class App {
     c.addEventListener('pointerup', e => {
       if (this.panFrom) {
         this.panFrom = null;
-      } else if (e.button === 0) {
+      } else if (e.button === 0 || this.controller.dragging) {
+        // A drag's release can come on another button if a second one was pressed meanwhile.
         this.controller.pointerUp(this.world(e), this.tolMm());
         this.needsSave = true;
       }
       this.needsDraw = true;
     });
+    // The browser can take the pointer away mid-drag; end the drag where it is and record it.
+    const lost = () => {
+      this.panFrom = null;
+      if (this.controller.dragging) {
+        this.controller.cancelDrag();
+        this.needsSave = true;
+      }
+      this.needsDraw = true;
+    };
+    c.addEventListener('pointercancel', lost);
+    c.addEventListener('lostpointercapture', lost);
     c.addEventListener('pointerleave', e => {
       this.cursor = null;
       // Keep the hover of a drag in progress; otherwise its ring would stay where the pointer left.

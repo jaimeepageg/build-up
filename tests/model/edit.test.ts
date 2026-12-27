@@ -241,3 +241,20 @@ test('mergeNodes never heals away the node it merged onto', () => {
   expect(p.nodes.has(m)).toBe(true);
   expect(p.walls.size).toBe(2);
 });
+
+// Healing must never lay a wall on top of another: if a wall already joins the two far ends, the
+// merged wall would duplicate it, and two walls on one node pair break the solver's chains.
+test('deleteWallAndHeal keeps the corner when a wall already joins the far ends', () => {
+  const p = createPlan();
+  const a = addNode(p, v(0, 0));
+  const m = addNode(p, v(2000, 0));
+  const b = addNode(p, v(4000, 0));
+  addWall(p, a, b, 'tf140-larch', false);
+  addWall(p, a, m, 'tf140-larch', false);
+  addWall(p, m, b, 'tf140-larch', false);
+  const stub = addWall(p, m, addNode(p, v(2000, 2000)), 'tf140-larch', false);
+  deleteWallAndHeal(p, stub);
+  expect(p.nodes.has(m)).toBe(true);
+  const pairs = [...p.walls.values()].map(w => [w.a, w.b].sort().join('-'));
+  expect(new Set(pairs).size).toBe(pairs.length);
+});

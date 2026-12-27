@@ -537,3 +537,61 @@ test('a run ended after one click in empty space leaves the plan exactly as it w
   c.keyDown('Escape');
   expect(serializePlan(plan)).toBe(before);
 });
+
+// The review's reproduction, through the controller as a user would do it: two runs laid along
+// the same line, a stub off the middle, then the stub deleted. No two walls may end up joining the
+// same pair of nodes, or the solver gives them layers running out to its band extension.
+test('deleting a stub off walls drawn along each other leaves no duplicate walls', () => {
+  const plan = createPlan();
+  const c = new PlanController(plan, () => {});
+  c.tool = 'draw';
+  click(c, 0, 0);
+  click(c, 4000, 0);
+  c.keyDown('Escape');
+  click(c, 0, 0);
+  click(c, 2000, 0);
+  click(c, 4000, 0);
+  c.keyDown('Escape');
+  click(c, 2000, 0);
+  click(c, 2000, 2000);
+  c.keyDown('Escape');
+  c.tool = 'select';
+  click(c, 2000, 1000);
+  expect(c.deleteSelected()).toBe(true);
+  const pairs = [...plan.walls.values()].map(w => [w.a, w.b].sort().join('-'));
+  expect(new Set(pairs).size).toBe(pairs.length);
+});
+
+// A drag whose release never arrives (another button released instead, or the browser cancelling
+// the pointer) must not stay live: otherwise the node follows the cursor with no button held, and
+// the next click anywhere moves it there.
+test('a new press, or cancelDrag, ends a drag whose release never came, leaving the node where it was dragged', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+    ],
+    [
+      [1, 2, 'tf140-larch'],
+      [2, 3, 'tf140-larch'],
+    ],
+  );
+  const c = new PlanController(plan, () => {});
+  c.gridOn = false;
+  c.pointerDown(v(4000, 3000), 50);
+  c.pointerMove(v(4500, 3500), 50);
+  expect(c.dragging).toBe(true);
+  c.pointerDown(v(9000, 9000), 50); // empty space, with no pointerUp before it
+  expect(c.dragging).toBe(false);
+  c.pointerMove(v(9000, 9000), 50);
+  c.pointerUp(v(9000, 9000), 50);
+  expect(nodePos(plan, 3)).toEqual(v(4500, 3500));
+
+  c.pointerDown(v(4500, 3500), 50);
+  c.pointerMove(v(5000, 3500), 50);
+  c.cancelDrag();
+  expect(c.dragging).toBe(false);
+  c.pointerMove(v(7000, 7000), 50);
+  expect(nodePos(plan, 3)).toEqual(v(5000, 3500));
+});

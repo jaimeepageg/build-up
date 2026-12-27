@@ -88,9 +88,14 @@ function healNode(plan: Plan, nodeId: NodeId): void {
   if (extRightOfOutgoing(w1, nodeId) === extRightOfOutgoing(w2, nodeId)) {
     return;
   }
-  const p = nodePos(plan, nodeId);
+  const near = otherNode(w1, nodeId);
   const far = otherNode(w2, nodeId);
-  const u1 = norm(sub(nodePos(plan, otherNode(w1, nodeId)), p));
+  // A wall already joining the two far ends would be duplicated by the merge.
+  if (near === far || incidentWalls(plan, near).some(w => otherNode(w, near) === far)) {
+    return;
+  }
+  const p = nodePos(plan, nodeId);
+  const u1 = norm(sub(nodePos(plan, near), p));
   const u2 = norm(sub(nodePos(plan, far), p));
   if (Math.abs(cross(u1, u2)) > STRAIGHT_SIN || dot(u1, u2) > 0) {
     return;
