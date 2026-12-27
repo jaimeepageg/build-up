@@ -35,6 +35,7 @@ export function findChains(plan: Plan): Chain[] {
   const across = (n: NodeId, from: WallId) => incidentWalls(plan, n).find(w => w.id !== from)!;
   const visited = new Set<WallId>();
   const chains: Chain[] = [];
+  // Every id looked up below comes from plan.walls, directly or through chain.walls.
   for (const id of [...plan.walls.keys()].sort((a, b) => a - b)) {
     if (visited.has(id)) {
       continue;
@@ -106,6 +107,8 @@ export function resolveChain(
   opts: SolveOptions,
 ): {pieces: Map<WallId, Vec2[][][]>; flags: Flag[]} {
   const n = chain.walls.length;
+  // Walls shorter than MIN_WALL_LEN have no frame and are never alive, so chainFrames[i]! is safe
+  // for any i taken from alive.
   const chainFrames = chain.walls.map(id => frames.get(id) ?? null);
   const pieces = new Map<WallId, Vec2[][][]>(
     chain.walls.map(id => [id, Array.from({length: ZONE_COUNT}, () => [])]),
@@ -134,8 +137,6 @@ export function resolveChain(
     return cached;
   };
 
-  // Walls shorter than MIN_WALL_LEN have no frame and are never alive, so chainFrames[i]! is safe
-  // for any i taken from alive.
   const thick = (i: number, z: number) => zoneThicknesses(chainFrames[i]!.buildUp)[z] > 0;
   const depth = (i: number) => zoneThicknesses(chainFrames[i]!.buildUp).reduce((a, b) => a + b, 0);
   const alive: number[][] = Array.from({length: ZONE_COUNT}, () =>
@@ -264,7 +265,8 @@ export function resolveChain(
     if (!candidate) {
       break;
     }
-    // Each step removes one wall from one zone, so this cap only guards against looping forever.
+    // Every step removes one wall from one zone's alive list, so findCandidate runs out of
+    // candidates before this bound. It is defensive only.
     if (iter >= n * ZONE_COUNT) {
       unresolved = true;
       break;

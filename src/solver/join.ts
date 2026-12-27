@@ -35,7 +35,7 @@ function endOffset(e: JoinEnd, k: number) {
 }
 /**
  * Actual zone index for an effective zone index. Only symmetric build-ups are mirrored, and those
- * have just two equal finishes (zones 0 and 7) around a structure centred on the location line
+ * have at most two equal finishes (zones 0 and 7) around a structure centred on the location line
  * (see isSymmetric). So mirroring maps the structure onto itself and swaps the finishes; every
  * other zone is zero-thick either way.
  */
