@@ -57,6 +57,7 @@ export function splitWall(plan: Plan, wallId: WallId, p: Vec2): NodeId {
   const w = mustWall(plan, wallId);
   const a = nodePos(plan, w.a), b = nodePos(plan, w.b);
   const ab = sub(b, a), L = len(ab);
+  if (L < SPLIT_END_TOL) return w.a;
   const t = dot(sub(p, a), ab) / (L * L);
   if (t * L <= SPLIT_END_TOL) return w.a;
   if ((1 - t) * L <= SPLIT_END_TOL) return w.b;
@@ -65,6 +66,7 @@ export function splitWall(plan: Plan, wallId: WallId, p: Vec2): NodeId {
   w.b = n;
   const id = newId(plan);
   plan.walls.set(id, { id, a: n, b: oldB, buildUp: w.buildUp, flip: w.flip });
+  if (plan.primaryOverride.get(oldB) === wallId) plan.primaryOverride.set(oldB, id);
   return n;
 }
 

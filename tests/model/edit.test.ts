@@ -85,3 +85,22 @@ test('flipToMatch: a wall drawn on from a CCW wall keeps the exterior on the sam
   expect(flipToMatch(p, a, w)).toBe(true);
   expect(flipToMatch(p, a, null)).toBe(false);
 });
+
+// A wall whose nodes coincide mid-drag must not produce a NaN node: NaN serialises to null, and the
+// saved plan would then fail to load and be silently replaced by the sample house.
+test('splitWall on a zero-length wall returns its node and creates nothing', () => {
+  const p = createPlan(); const a = addNode(p, v(500, 500)), b = addNode(p, v(500, 500));
+  const w = addWall(p, a, b, 'tf140-larch', false);
+  expect(splitWall(p, w, v(600, 600))).toBe(a);
+  expect([p.nodes.size, p.walls.size]).toEqual([2, 1]);
+});
+
+// The user's "which wall runs through" choice at the far corner must survive a split of that wall.
+test('splitWall re-points a primary override at the old b-node to the new half', () => {
+  const p = createPlan(); const a = addNode(p, v(0, 0)), b = addNode(p, v(1000, 0)), c = addNode(p, v(1000, 1000));
+  const w = addWall(p, a, b, 'tf140-larch', false); addWall(p, b, c, 'tf140-larch', false);
+  p.primaryOverride.set(b, w);
+  const n = splitWall(p, w, v(500, 0));
+  const half = [...p.walls.values()].find(x => x.a === n && x.b === b)!;
+  expect(p.primaryOverride.get(b)).toBe(half.id);
+});
