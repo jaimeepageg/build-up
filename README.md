@@ -89,3 +89,7 @@ Tests live in `tests/`, mirroring `src/`. Besides unit tests, they include:
 - sweeps that shrink walls to nothing;
 - a random-drag test on the sample house that checks every piece is convex and every overlap is flagged;
 - checks that the incremental rebuild matches a full solve.
+
+## Licence
+
+MIT. See `LICENSE`.
