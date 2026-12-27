@@ -1,0 +1,91 @@
+# Build-up
+
+Build-up turns a house plan into a 3D model in which every layer of every wall is its own solid: cladding, battens, breather membrane, sheathing, studs and insulation, airtight membrane, service void and plasterboard. The solver decides, junction by junction, which layer runs through and how each one is cut, so the layers meet without gaps or overlaps.
+
+It is written in TypeScript with no geometry, CSG or triangulation library. three.js is used only to draw triangles and for orbit controls.
+
+## Current state
+
+The geometry core and a 3D view are built. There is no plan view, editing UI or section plane yet. `npm run dev` opens a view-only 3D preview of the plan saved in the browser, or of the built-in sample house if none is saved. Drag to orbit and scroll to zoom. Until a toolbar exists, the preview reads these URL parameters:
+
+| Parameter | Effect |
+|---|---|
+| `explode=120` | Moves each layer 120 mm per step away from the structure layer |
+| `extPeel=2` | Hides the outermost 2 layers |
+| `intPeel=1` | Hides the innermost layer |
+
+For example: `http://localhost:5173/?explode=120&extPeel=1`.
+
+## Commands
+
+```sh
+npm install
+npm run dev        # 3D preview on http://localhost:5173
+npm test           # Vitest, all tests
+npm run lint       # Biome: Google TypeScript style, formatting and lint rules
+npm run lint:fix   # apply safe fixes
+npm run format     # format only
+npm run build      # type-check, then production build into dist/
+```
+
+## Conventions
+
+- Units are millimetres. The plan is the XY plane with Z up. Conversion to three.js (metres, Y up) happens only in `src/render3d`.
+- A wall runs from node `a` to node `b`. Its exterior is on the right of a→b unless the wall is flipped.
+- Every build-up is described by 8 function zones, exterior to interior: `ext-finish`, `ext-cavity`, `weather`, `sheathing`, `structure`, `airtight`, `service`, `int-finish`. A build-up that lacks a zone has it at zero thickness. That is how layers of two different build-ups are matched by what they do.
+- Membranes are modelled 2 mm thick so they are visible; real membranes are much thinner.
+
+## What the code does
+
+### `src/geom2d`, `src/geom3d`: geometry from scratch
+
+- 2D vectors, lines, half-planes and convex polygon clipping.
+- 3D convex solids: prisms from polygons, cutting a solid by any plane with the cut face returned as a filled cap, volume, and triangulation for drawing.
+
+### `src/model`: the plan and the build-ups
+
+- **Plan:** nodes and walls with numeric ids, wall height, and optional overrides of which wall runs through at a junction.
+- **Build-up presets:** TF-140 larch, TF-200 larch, TF-140 render and an 89 mm partition. Each comes with zone thicknesses and offsets.
+- **Edit operations:** add, move, translate, delete, split and merge, plus changing a wall's build-up, flipping it, and swapping which wall runs through.
+- **Saving:** `localStorage` under `build-up:plan:v1`, with strict checks on load. A plan that fails to load is replaced by the sample house.
+- **Sample house:** a rectangle with a splayed bay on one side and three partitions.
+
+### `src/solver`: junctions
+
+For every node, the solver works out how each zone of each wall is cut there. Each zone's outline is a band along the wall, clipped by those cuts, so every layer piece is convex.
+
+- **Free end:** a square cut.
+- **Fold-back** (walls doubling back under 1°): flagged.
+- **Near-straight joint:** cut on the bisector.
+- **Corner:** each zone is mitred between the points where the two walls' matching zone boundaries meet. Layers of different build-ups therefore join by function, and the membranes stay continuous.
+  - Between 30° and 150°, the structure zone butts instead. The thicker structure runs through; on a tie, the lower wall id does. An override can choose.
+- **Partition meeting an external wall the wrong way round:** a symmetric build-up is mirrored to match. Otherwise both walls get free ends and an error flag.
+- **T, Y and higher junctions:** two walls run through, and the others stop against them.
+  - At a three-way junction with exactly two external walls, those two run through. Otherwise, the pair closest to straight runs through.
+- **Short walls in a chain** (walls meeting two at a time) give up overlapping zones to their neighbours, so they vanish without overlaps.
+- **Global checks:** walls that cross without a shared node, and any remaining overlaps, are flagged.
+
+Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fold-back`, `degree-4`, `crossing`, `overlap`, `airtight-step` and `collapse-unresolved`.
+
+**Incremental rebuild** (`solveIncremental`) re-solves only the walls at the nodes that moved, their neighbours, and any whole chain they touch. It returns the set of walls that changed.
+
+### `src/render3d`: drawing
+
+- One mesh per wall per zone. Meshes and their buffers are reused between rebuilds and hidden rather than destroyed when a layer vanishes, so dragging allocates nothing and doesn't flicker.
+- Peel from either side, explode, and hiding layers by material are view settings that don't rebuild geometry.
+
+## Known limitations
+
+- Four or more walls meeting at one point, walls crossing mid-span, and a step in the airtight layer where two build-ups meet in a straight line are flagged, not solved.
+- A short wall at the end of a chain beside a T-junction is not collapsed. It overlaps its neighbours and is flagged.
+- As a short wall shrinks, its layers vanish in groups (on the sample bay, the outer five at about 197 mm), not one at a time.
+
+## Tests
+
+Tests live in `tests/`, mirroring `src/`. Besides unit tests, they include:
+
+- analytic area checks on rectangles;
+- membrane continuity at corners;
+- sweeps that shrink walls to nothing;
+- a random-drag test on the sample house that checks every piece is convex and every overlap is flagged;
+- checks that the incremental rebuild matches a full solve.
