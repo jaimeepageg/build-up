@@ -15,7 +15,7 @@ import {
   flipToMatch,
 } from '../../src/model/edit';
 
-// Walls only ever meet at shared nodes (spec §6.3). Splitting and merging are what keep that true
+// Walls only ever meet at shared nodes. Splitting and merging are what keep that true
 // while the user draws and drops, so the solver never sees a wall ending mid-span on another.
 
 test('splitWall keeps build-up and flip, projects the point onto the wall', () => {

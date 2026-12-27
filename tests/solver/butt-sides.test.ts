@@ -10,7 +10,7 @@ import {
   zoneArea,
 } from '../helpers/invariants';
 
-// Invariant 3: a butt only moves the split line inside the corner region a mitre would fill,
+// No gaps at corners: a butt only moves the split line inside the corner region a mitre would fill,
 // so per-zone totals must be identical between the two joint types.
 test.each([[90], [-90], [135], [60]])('butt fills the same region as mitre at %s°', ang => {
   const plan = corner(ang, 'tf140-larch', 'tf200-larch');

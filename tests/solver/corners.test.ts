@@ -4,9 +4,10 @@ import {getBuildUp} from '../../src/model/buildups';
 import {makePlan, rect, corner} from '../helpers/plans';
 import {assertConvex, overlappingPairs, zoneArea, sharesEdge} from '../helpers/invariants';
 
-// Invariants 1 + 2 + 3 with an analytic answer: a closed rectangle loop with identical build-ups
-// has, for each zone, total area = 2·(W + H + 4c)·t, where c = zone centre offset and t = zone thickness.
-// Any gap or overlap at a corner changes this number.
+// Convex pieces, no overlaps and no corner gaps, against an analytic answer: a closed rectangle
+// loop with identical build-ups has, for each zone, total area = 2·(W + H + 4c)·t, where
+// c = zone centre offset and t = zone thickness. Any gap or overlap at a corner changes this
+// number.
 test('closed rectangle: per-zone area matches the analytic value (no gaps, no overlaps)', () => {
   const sol = solveAll(rect(6000, 4000, 'tf140-larch'), {structureJoint: 'mitre'});
   const o = zoneOffsets(getBuildUp('tf140-larch'));
@@ -23,9 +24,10 @@ test('closed rectangle: per-zone area matches the analytic value (no gaps, no ov
   expect(sol.flags).toEqual([]);
 });
 
-// Invariant 4 — the reason layers are matched by function. TF-140 and TF-200 put their airtight
-// layers at different offsets (−140 and −200). A single plain mitre line would leave the two airtight
-// pieces meeting along the same line but at different places, sharing no edge. The test fails in that case.
+// Membrane continuity is the reason layers are matched by function. TF-140 and TF-200 put their
+// airtight layers at different offsets (−140 and −200). A single plain mitre line would leave the
+// two airtight pieces meeting along the same line but at different places, sharing no edge. The
+// test fails in that case.
 test.each([[90], [135], [-90], [45]])(
   'membrane continuity at a %s° corner between TF-140 and TF-200',
   ang => {

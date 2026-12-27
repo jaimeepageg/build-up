@@ -7,8 +7,8 @@ import {makePlan} from '../helpers/plans';
 import {mulberry32} from '../helpers/rng';
 import {assertConvex, assertNoUnflaggedOverlap} from '../helpers/invariants';
 
-// Spec §6.8: on the supported case nothing may be flagged — a flag on the sample house is a solver bug.
-test('sample house solves with no flags at all (invariant 2 on the supported case)', () => {
+// On the supported case nothing may be flagged: a flag on the sample house is a solver bug.
+test('sample house solves with no flags and no overlaps', () => {
   const sol = solveAll(sampleHouse());
   expect(sol.flags).toEqual([]);
   assertConvex(sol);
@@ -53,7 +53,7 @@ test('two separate walls laid over each other get an overlap flag naming both', 
   ).toBe(true);
 });
 
-test('fuzz: 300 random small moves keep invariants 1, 2 and 7', () => {
+test('fuzz: 300 small random moves keep pieces convex, overlaps flagged, output deterministic', () => {
   const rnd = mulberry32(42);
   const plan = sampleHouse();
   const ids = [...plan.nodes.keys()];

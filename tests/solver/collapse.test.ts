@@ -4,15 +4,15 @@ import {sampleHouse} from '../../src/model/sample';
 import {makePlan, bayPlan} from '../helpers/plans';
 import {assertConvex, overlappingPairs, errorFlags} from '../helpers/invariants';
 
-// The review's case: without re-joining, the bay's side walls overshoot into each other once the
-// front is shorter than ~150 mm (their service layers overlapped by ~625 mm²).
-test("the reviewer's case: 45° bay with a 100 mm front has no overlaps", () => {
+// Without re-joining, the bay's side walls overshoot into each other once the front is shorter
+// than ~150 mm (their service layers overlapped by ~625 mm²).
+test('45° bay with a 100 mm front has no overlaps', () => {
   const sol = solveAll(bayPlan(100));
   expect(overlappingPairs(sol)).toEqual([]);
   expect(errorFlags(sol)).toEqual([]);
 });
 
-// Invariant 6: shortening the front to zero never produces invalid geometry, and layers
+// Shortening the front to zero never produces invalid geometry, and layers
 // drop out one by one: once a zone of the front wall vanishes it never comes back.
 test('bay front shrinking to zero: always valid, zones vanish monotonically', () => {
   let alive = 8;

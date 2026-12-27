@@ -42,7 +42,8 @@ test('writeGeometry converts plan mm (Z up) to Three metres (Y up)', () => {
   ]);
 });
 
-// Spec §6.7: a vanished layer is hidden, not disposed, and meshes are never recreated mid-drag.
+// A vanished layer is hidden, not disposed, and meshes are never recreated mid-drag, so a drag
+// neither allocates nor flickers.
 test('dragging a bay front to nothing hides its layers without creating or removing meshes', () => {
   const plan = bayPlan(1800);
   const root = new THREE.Group();
