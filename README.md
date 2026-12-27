@@ -6,15 +6,19 @@ It is written in TypeScript with no geometry, CSG or triangulation library. thre
 
 ## Current state
 
-The geometry core, a 3D view, and the plan view's drawing and editing logic are built. The plan view isn't wired into the app yet, and there is no section plane. `npm run dev` opens a view-only 3D preview of the plan saved in the browser, or of the built-in sample house if none is saved. Drag to orbit and scroll to zoom. Until a toolbar exists, the preview reads these URL parameters:
+The geometry core, a 3D view, and the plan view's drawing and editing logic are built. The plan view isn't wired into the app yet. `npm run dev` opens a view-only 3D preview of the plan saved in the browser, or of the built-in sample house if none is saved. Drag to orbit and scroll to zoom. Until a toolbar exists, the preview reads these URL parameters:
 
 | Parameter | Effect |
 |---|---|
 | `explode=120` | Moves each layer 120 mm per step away from the structure layer |
 | `extPeel=2` | Hides the outermost 2 layers |
 | `intPeel=1` | Hides the innermost layer |
+| `section=1` | Turns on the section plane |
+| `sectionAz=30` | Turns the plane's normal 30° anticlockwise from east |
+| `sectionTilt=30` | Tilts the plane 30° from vertical; 90 is a horizontal plan cut |
+| `sectionOffset=1200` | Moves the plane 1200 mm along its normal from the plan centre |
 
-For example: `http://localhost:5173/?explode=120&extPeel=1`.
+For example: `http://localhost:5173/?explode=120&extPeel=1`, or a plan cut at 1200 mm: `http://localhost:5173/?section=1&sectionTilt=90&sectionOffset=1200`.
 
 ## Commands
 
@@ -73,6 +77,10 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 
 - One mesh per wall per zone. Meshes and their buffers are reused between rebuilds and hidden rather than destroyed when a layer vanishes, so dragging allocates nothing and doesn't flicker.
 - Peel from either side, explode, and hiding layers by material are view settings that don't rebuild geometry.
+- **Section plane:** every layer piece is cut by the plane as a solid, and each cut face is filled by its own cap mesh. Nothing is hidden with three.js clipping planes.
+  - Caps are hatched by material in a shader. The pattern depends only on position along the plane, so it runs on unbroken across walls of the same material.
+  - The plane stays where it was set during a drag; only the walls the drag changes are recut.
+  - With explode on, each layer is cut before it moves, so its cap travels with it.
 
 ### `src/plan`: the plan view and editing
 
