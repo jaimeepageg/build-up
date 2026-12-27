@@ -1,0 +1,88 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["src/**", "tests/**"] },
+  "assist": { "enabled": false },
+  "plugins": ["./lint/function-declarations.grit"],
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100,
+    "lineEnding": "lf"
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "always",
+      "trailingCommas": "all",
+      "arrowParentheses": "asNeeded",
+      "bracketSpacing": false
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "complexity": {
+        "noArguments": "error",
+        "noCommaOperator": "error",
+        "useLiteralKeys": "error"
+      },
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      },
+      "style": {
+        "noDefaultExport": "error",
+        "noInferrableTypes": "error",
+        "noNamespace": "error",
+        "noNonNullAssertion": "off",
+        "noParameterAssign": "off",
+        "useArrayLiterals": "error",
+        "useBlockStatements": "error",
+        "useConsistentArrayType": { "level": "error", "options": { "syntax": "shorthand" } },
+        "useConsistentTypeDefinitions": { "level": "error", "options": { "style": "interface" } },
+        "useConst": "error",
+        "useDefaultSwitchClause": "error",
+        "useExportType": "error",
+        "useImportType": { "level": "error", "options": { "style": "auto" } },
+        "useNamingConvention": {
+          "level": "error",
+          "options": {
+            "strictCase": true,
+            "requireAscii": true,
+            "conventions": [
+              { "selector": { "kind": "typeLike" }, "formats": ["PascalCase"] },
+              { "selector": { "kind": "typeParameter" }, "formats": ["PascalCase"] },
+              { "selector": { "kind": "enumMember" }, "formats": ["CONSTANT_CASE"] },
+              {
+                "selector": { "kind": "const", "scope": "global" },
+                "formats": ["camelCase", "CONSTANT_CASE"]
+              },
+              { "selector": { "kind": "variable" }, "formats": ["camelCase"] },
+              { "selector": { "kind": "functionParameter" }, "formats": ["camelCase"] },
+              { "selector": { "kind": "function" }, "formats": ["camelCase"] },
+              {
+                "selector": { "kind": "importNamespace" },
+                "match": "THREE|(.+)",
+                "formats": ["camelCase"]
+              }
+            ]
+          }
+        },
+        "useSingleVarDeclarator": "error",
+        "useTemplate": "error",
+        "useThrowNewError": "error",
+        "useThrowOnlyError": "error"
+      },
+      "suspicious": {
+        "noConstEnum": "error",
+        "noDoubleEquals": { "level": "error", "options": { "ignoreNull": true } },
+        "noExplicitAny": "error",
+        "noTsIgnore": "error",
+        "noVar": "error"
+      }
+    }
+  }
+}
