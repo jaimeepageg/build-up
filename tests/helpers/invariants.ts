@@ -1,6 +1,6 @@
 import {type Vec2, cross, dot, sub, len} from '../../src/geom2d/vec';
 import {area, convexIntersection, isConvex, aabb, AREA_EPS} from '../../src/geom2d/polygon';
-import type {Solution} from '../../src/solver/types';
+import type {Flag, Solution} from '../../src/solver/types';
 import type {WallId} from '../../src/model/types';
 
 export interface PieceRef {
@@ -113,6 +113,6 @@ export function sharesEdge(p: Vec2[], q: Vec2[], minLen = 0.5): boolean {
   return false;
 }
 
-export function errorFlags(sol: Solution) {
+export function errorFlags(sol: Solution): Flag[] {
   return sol.flags.filter(f => f.severity === 'error');
 }

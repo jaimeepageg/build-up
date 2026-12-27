@@ -57,7 +57,7 @@ export function convexIntersection(a: Vec2[], b: Vec2[]): Vec2[] {
   return out;
 }
 
-export function aabb(poly: Vec2[]) {
+export function aabb(poly: Vec2[]): {minX: number; minY: number; maxX: number; maxY: number} {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;

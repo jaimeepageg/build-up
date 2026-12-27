@@ -235,7 +235,7 @@ export function resolveChain(
         } else {
           const mids = between(pieceA.i, pieceB.i)
             .filter(k => fr[k] && fr[k]!.len < limit)
-            .sort(shorter);
+            .sort((ka, kb) => shorter(ka, kb));
           for (const k of mids) {
             if (canRemove(k, pieceA.z)) {
               return [k, pieceA.z];

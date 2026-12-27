@@ -92,7 +92,10 @@ function buildCap(points: Vec3[], p: Plane): Vec3[] | null {
   if (pts.length < 3) {
     return null;
   }
-  const c = scale3(pts.reduce(add3, {x: 0, y: 0, z: 0}), 1 / pts.length);
+  const c = scale3(
+    pts.reduce((sum, q) => add3(sum, q), {x: 0, y: 0, z: 0}),
+    1 / pts.length,
+  );
   const {e1, e2} = planeBasis(p.n);
   // Counter-clockwise in (e1, e2) is counter-clockwise about n, because cross3(e1, e2) = n.
   const angle = (q: Vec3) => Math.atan2(dot3(sub3(q, c), e2), dot3(sub3(q, c), e1));

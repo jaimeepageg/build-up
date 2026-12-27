@@ -130,7 +130,7 @@ export function stemCut(
   const a1 = ang(outgoing(t1, nodeId));
   const d12 = mod(ang(outgoing(t2, nodeId)) - a1);
   const d1s = mod(ang(us) - a1);
-  // The stem sits in the angular sector between T1 and T2. Deciding each wall's side from that
+  // The stem sits in the angular sector between t1 and t2. Deciding each wall's side from that
   // sector (not from the stem's direction) stays correct when the stem is collinear with one of them.
   const sectorIsCcwFromT1 = d1s < d12;
   const stemSide = sectorIsCcwFromT1 ? d12 : 2 * Math.PI - d12;

@@ -23,7 +23,7 @@ export function makePlan(
 }
 
 /** Counter-clockwise rectangle from (0,0); flip=false puts every exterior outside. */
-export function rect(w: number, h: number, buildUp: string) {
+export function rect(w: number, h: number, buildUp: string): Plan {
   return makePlan(
     [
       [0, 0],
@@ -63,7 +63,7 @@ export function corner(angleDeg: number, buA: string, buB: string): Plan {
  * A closed CCW house with a bay like the sample house: wall 3 is the bay front, of length `front`;
  * walls 2 and 4 are 45° sides of depth 600. bayPlan(1800) has the sample house's bay.
  */
-export function bayPlan(front: number) {
+export function bayPlan(front: number): Plan {
   const x0 = 3500;
   const d = 600;
   const x1 = x0 + d;

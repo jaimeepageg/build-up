@@ -33,10 +33,10 @@ function endOffset(e: JoinEnd, k: number) {
   return e.frame.offsets[k];
 }
 /** Actual zone index for an effective zone index: mirroring a symmetric wall swaps its two finishes. */
-export function actualZone(e: JoinEnd, z: number) {
+export function actualZone(e: JoinEnd, z: number): number {
   return !e.mirrored ? z : z === 0 ? ZONE_COUNT - 1 : z === ZONE_COUNT - 1 ? 0 : z;
 }
-export function endThickness(e: JoinEnd, z: number) {
+export function endThickness(e: JoinEnd, z: number): number {
   return zoneThicknesses(e.frame.buildUp)[actualZone(e, z)];
 }
 
@@ -51,8 +51,8 @@ export function joinPair(
   opts: SolveOptions,
   primary: WallId | null,
 ): {a: ZoneCuts; b: ZoneCuts; flags: Flag[]} {
-  const a: ZoneCuts = Array.from({length: ZONE_COUNT}, noCut);
-  const b: ZoneCuts = Array.from({length: ZONE_COUNT}, noCut);
+  const a: ZoneCuts = Array.from({length: ZONE_COUNT}, () => noCut());
+  const b: ZoneCuts = Array.from({length: ZONE_COUNT}, () => noCut());
   const flags: Flag[] = [];
   const set = (e: JoinEnd, out: ZoneCuts, z: number, h: ReturnType<typeof freeEndCut>) => {
     out[actualZone(e, z)] = [[h]];
