@@ -4,8 +4,11 @@ import type {Plan, WallId} from '../model/types';
 import type {WallFrame} from './frame';
 import type {Flag, Solution} from './types';
 
-/** Location lines that cross without sharing a node. Not solved, only flagged. */
-export function detectCrossings(plan: Plan, frames: Map<WallId, WallFrame | null>): Flag[] {
+/**
+ * Location lines that cross without sharing a node. Not solved, only flagged. `_plan` is unused:
+ * the frames already carry each wall's end points and node ids.
+ */
+export function detectCrossings(_plan: Plan, frames: Map<WallId, WallFrame | null>): Flag[] {
   const fs = [...frames.values()]
     .filter((f): f is WallFrame => !!f)
     .sort((a, b) => a.wall.id - b.wall.id);
@@ -34,7 +37,6 @@ export function detectCrossings(plan: Plan, frames: Map<WallId, WallFrame | null
       }
     }
   }
-  void plan;
   return flags;
 }
 
