@@ -1,5 +1,5 @@
 import {type Vec2, lerp} from '../geom2d/vec';
-import {AREA_EPS, area, convexIntersection} from '../geom2d/polygon';
+import {AREA_EPS, aabb, area, convexIntersection} from '../geom2d/polygon';
 import {nodePos, otherNode} from '../model/plan';
 import {zoneThicknesses} from '../model/zones';
 import type {NodeId, Plan, Wall, WallId} from '../model/types';
@@ -227,11 +227,11 @@ export function resolveChain(
     // 2. Overlapping layers of nearby walls: the short wall between (or the shorter of two adjacent
     //    walls) gives up that layer. Only walls shorter than twice the combined depth of the two
     //    overlapping walls can be swallowed; anything else is left for the global overlap flag.
-    const pieceList: Array<{i: number; z: number; poly: Vec2[]}> = [];
+    const pieceList: Array<{i: number; z: number; poly: Vec2[]; box: ReturnType<typeof aabb>}> = [];
     for (let z = 0; z < ZONE_COUNT; z++) {
       for (const [i, polys] of current[z]) {
         for (const poly of polys) {
-          pieceList.push({i, z, poly});
+          pieceList.push({i, z, poly, box: aabb(poly)});
         }
       }
     }
@@ -239,7 +239,13 @@ export function resolveChain(
       for (let b = a + 1; b < pieceList.length; b++) {
         const pieceA = pieceList[a];
         const pieceB = pieceList[b];
-        if (pieceA.i === pieceB.i || !overlaps([pieceA.poly], [pieceB.poly])) {
+        // Pieces with disjoint boxes can't overlap: clipping noise is far below AREA_EPS.
+        const apart =
+          pieceA.box.maxX < pieceB.box.minX ||
+          pieceB.box.maxX < pieceA.box.minX ||
+          pieceA.box.maxY < pieceB.box.minY ||
+          pieceB.box.maxY < pieceA.box.minY;
+        if (pieceA.i === pieceB.i || apart || !overlaps([pieceA.poly], [pieceB.poly])) {
           continue;
         }
         const limit = 2 * (depth(pieceA.i) + depth(pieceB.i));
