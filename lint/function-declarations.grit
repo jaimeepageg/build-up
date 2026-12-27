@@ -1,0 +1,18 @@
+// Google TS style: named functions are function declarations, not `const f = () => ...`.
+// Only module-level declarations are flagged; arrow functions nested in a function body are allowed,
+// and so is a top-level arrow whose variable carries an explicit function type.
+language js
+
+`$name = $value` as $decl where {
+  $value <: JsArrowFunctionExpression(),
+  $decl <: JsVariableDeclarator(),
+  $decl <: not within JsFunctionBody(),
+  $decl <: not within JsArrowFunctionExpression(),
+  $decl <: not within JsMethodClassMember(),
+  $decl <: not within JsPropertyClassMember(),
+  $decl <: not within JsStaticInitializationBlockClassMember(),
+  register_diagnostic(
+    span = $name,
+    message = "Use a function declaration for a named module-level function (Google TS style)."
+  )
+}

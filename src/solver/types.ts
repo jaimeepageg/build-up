@@ -1,6 +1,6 @@
-import { Vec2 } from '../geom2d/vec';
-import { HalfPlane } from '../geom2d/halfplane';
-import { NodeId, WallId } from '../model/types';
+import type {Vec2} from '../geom2d/vec';
+import type {HalfPlane} from '../geom2d/halfplane';
+import type {NodeId, WallId} from '../model/types';
 
 /** OR of convex regions; each region is the AND of its half-planes. [[]] means no constraint. */
 export type Cut = HalfPlane[][];
@@ -8,7 +8,13 @@ export type Cut = HalfPlane[][];
 export type ZoneCuts = Cut[];
 
 export type FlagKind =
-  | 'sides-disagree' | 'fold-back' | 'degree-4' | 'crossing' | 'overlap' | 'airtight-step' | 'collapse-unresolved';
+  | 'sides-disagree'
+  | 'fold-back'
+  | 'degree-4'
+  | 'crossing'
+  | 'overlap'
+  | 'airtight-step'
+  | 'collapse-unresolved';
 
 export interface Flag {
   kind: FlagKind;
@@ -48,5 +54,9 @@ export interface SolveOptions {
 }
 
 export const ZONE_COUNT = 8;
-export const noCut = (): Cut => [[]];
-export const uniformCuts = (c: Cut): ZoneCuts => Array.from({ length: ZONE_COUNT }, () => c);
+export function noCut(): Cut {
+  return [[]];
+}
+export function uniformCuts(c: Cut): ZoneCuts {
+  return Array.from({length: ZONE_COUNT}, () => c);
+}

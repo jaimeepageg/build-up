@@ -1,4 +1,4 @@
-import { BuildUp, STRUCTURE_ZONE, ZONES } from './types';
+import {type BuildUp, STRUCTURE_ZONE, ZONES} from './types';
 
 /** Thickness of each of the 8 zones; 0 where the build-up has no layer with that function. */
 export function zoneThicknesses(b: BuildUp): number[] {
@@ -12,12 +12,18 @@ export function zoneThicknesses(b: BuildUp): number[] {
  */
 export function zoneOffsets(b: BuildUp): number[] {
   const t = zoneThicknesses(b);
-  const o = new Array<number>(9).fill(0);
-  for (let k = STRUCTURE_ZONE - 1; k >= 0; k--) o[k] = o[k + 1] + t[k];
-  for (let k = STRUCTURE_ZONE + 1; k <= 8; k++) o[k] = o[k - 1] - t[k - 1];
+  const o = Array.from({length: 9}, () => 0);
+  for (let k = STRUCTURE_ZONE - 1; k >= 0; k--) {
+    o[k] = o[k + 1] + t[k];
+  }
+  for (let k = STRUCTURE_ZONE + 1; k <= 8; k++) {
+    o[k] = o[k - 1] - t[k - 1];
+  }
   if (b.reference === 'structure-centre') {
     const shift = t[STRUCTURE_ZONE] / 2;
-    for (let k = 0; k <= 8; k++) o[k] += shift;
+    for (let k = 0; k <= 8; k++) {
+      o[k] += shift;
+    }
   }
   return o;
 }

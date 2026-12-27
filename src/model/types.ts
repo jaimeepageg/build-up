@@ -10,15 +10,30 @@ export type LayerFn =
   | 'int-finish'; // plasterboard
 
 export const ZONES: readonly LayerFn[] = [
-  'ext-finish', 'ext-cavity', 'weather', 'sheathing', 'structure', 'airtight', 'service', 'int-finish',
+  'ext-finish',
+  'ext-cavity',
+  'weather',
+  'sheathing',
+  'structure',
+  'airtight',
+  'service',
+  'int-finish',
 ];
 export const STRUCTURE_ZONE = 4;
 
 export type MaterialId =
-  | 'larch' | 'render' | 'battens' | 'membrane-breather' | 'osb' | 'woodfibre'
-  | 'mineral-wool-stud' | 'membrane-airtight' | 'plasterboard';
+  | 'larch'
+  | 'render'
+  | 'battens'
+  | 'membrane-breather'
+  | 'osb'
+  | 'woodfibre'
+  | 'mineral-wool-stud'
+  | 'membrane-airtight'
+  | 'plasterboard';
 
-export type HatchKind = 'diagonal' | 'diagonal-steep' | 'cross' | 'zigzag' | 'dots' | 'stipple' | 'solid';
+export type HatchKind =
+  'diagonal' | 'diagonal-steep' | 'cross' | 'zigzag' | 'dots' | 'stipple' | 'solid';
 
 export interface Layer {
   fn: LayerFn;

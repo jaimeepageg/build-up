@@ -1,8 +1,8 @@
-import { incidentWalls } from '../model/plan';
-import { NodeId, Plan, WallId } from '../model/types';
-import { findChains } from './chains';
-import { solveWalls } from './solve';
-import { Solution, SolveOptions } from './types';
+import {incidentWalls} from '../model/plan';
+import type {NodeId, Plan, WallId} from '../model/types';
+import {findChains} from './chains';
+import {solveWalls} from './solve';
+import type {Solution, SolveOptions} from './types';
 
 /**
  * Walls to re-solve after nodes move (spec §6.9):
@@ -12,18 +12,36 @@ import { Solution, SolveOptions } from './types';
  *   D  = D0 plus every wall in any chain containing a wall of D0 (collapse reaches along chains)
  */
 export function dirtyWalls(plan: Plan, movedNodes: NodeId[]): Set<WallId> {
-  const N = new Set<NodeId>();
-  for (const n of movedNodes) for (const w of incidentWalls(plan, n)) { N.add(w.a); N.add(w.b); }
-  const D0 = new Set<WallId>();
-  for (const n of N) for (const w of incidentWalls(plan, n)) D0.add(w.id);
-  const D = new Set(D0);
-  for (const chain of findChains(plan)) if (chain.walls.some(id => D0.has(id))) chain.walls.forEach(id => D.add(id));
-  return D;
+  const touchedNodes = new Set<NodeId>();
+  for (const n of movedNodes) {
+    for (const w of incidentWalls(plan, n)) {
+      touchedNodes.add(w.a);
+      touchedNodes.add(w.b);
+    }
+  }
+  const nearWalls = new Set<WallId>();
+  for (const n of touchedNodes) {
+    for (const w of incidentWalls(plan, n)) {
+      nearWalls.add(w.id);
+    }
+  }
+  const dirty = new Set(nearWalls);
+  for (const chain of findChains(plan)) {
+    if (chain.walls.some(id => nearWalls.has(id))) {
+      chain.walls.forEach(id => {
+        dirty.add(id);
+      });
+    }
+  }
+  return dirty;
 }
 
 export function solveIncremental(
-  plan: Plan, prev: Solution, movedNodes: NodeId[], opts: SolveOptions = {},
-): { solution: Solution; changed: Set<WallId> } {
+  plan: Plan,
+  prev: Solution,
+  movedNodes: NodeId[],
+  opts: SolveOptions = {},
+): {solution: Solution; changed: Set<WallId>} {
   const changed = dirtyWalls(plan, movedNodes);
-  return { solution: solveWalls(plan, changed, prev, opts), changed };
+  return {solution: solveWalls(plan, changed, prev, opts), changed};
 }
