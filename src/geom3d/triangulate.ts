@@ -8,7 +8,7 @@ export function toTriangles(faces: Vec3[][]): {positions: Float32Array; normals:
   }
   const positions = new Float32Array(tris * 9);
   const normals = new Float32Array(tris * 9);
-  let o = 0;
+  let offset = 0;
   for (const f of faces) {
     if (f.length < 3) {
       continue;
@@ -21,13 +21,13 @@ export function toTriangles(faces: Vec3[][]): {positions: Float32Array; normals:
     n = norm3(n);
     for (let i = 1; i + 1 < f.length; i++) {
       for (const q of [f[0], f[i], f[i + 1]]) {
-        positions[o] = q.x;
-        positions[o + 1] = q.y;
-        positions[o + 2] = q.z;
-        normals[o] = n.x;
-        normals[o + 1] = n.y;
-        normals[o + 2] = n.z;
-        o += 3;
+        positions[offset] = q.x;
+        positions[offset + 1] = q.y;
+        positions[offset + 2] = q.z;
+        normals[offset] = n.x;
+        normals[offset + 1] = n.y;
+        normals[offset + 2] = n.z;
+        offset += 3;
       }
     }
   }

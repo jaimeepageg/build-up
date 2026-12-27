@@ -12,9 +12,9 @@ const ctx = createScene(app);
 const plan = loadPlan();
 const layers = new LayerMeshes(ctx.root);
 // Peel and explode come from URL parameters, e.g. ?explode=80&extPeel=1&intPeel=0.
-const q = new URLSearchParams(location.search);
+const params = new URLSearchParams(location.search);
 function num(k: string): number {
-  return Number(q.get(k) ?? 0) || 0;
+  return Number(params.get(k) ?? 0) || 0;
 }
 layers.update(plan, solveAll(plan), 'all', {
   extPeel: num('extPeel'),

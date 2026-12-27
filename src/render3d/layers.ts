@@ -28,8 +28,8 @@ export class LayerMeshes {
 
   update(plan: Plan, sol: Solution, changed: Set<WallId> | 'all', view: ViewState): void {
     if (changed === 'all') {
-      for (const [key, inf] of this.info) {
-        if (!plan.walls.has(inf.wallId)) {
+      for (const [key, layer] of this.info) {
+        if (!plan.walls.has(layer.wallId)) {
           this.remove(key);
         }
       }
@@ -37,23 +37,23 @@ export class LayerMeshes {
     const ids = changed === 'all' ? [...sol.walls.keys()] : [...changed];
     for (const id of ids) {
       const wall = plan.walls.get(id);
-      const ws = sol.walls.get(id);
-      if (!wall || !ws) {
+      const wallSol = sol.walls.get(id);
+      if (!wall || !wallSol) {
         for (let z = 0; z < ZONES.length; z++) {
           this.remove(`${id}:${z}`);
         }
         continue;
       }
-      const bu = getBuildUp(wall.buildUp);
+      const buildUp = getBuildUp(wall.buildUp);
       for (let z = 0; z < ZONES.length; z++) {
         const key = `${id}:${z}`;
-        const material = bu.layers.find(l => l.fn === ZONES[z])?.material;
-        const pieces = ws.zones[z];
+        const material = buildUp.layers.find(l => l.fn === ZONES[z])?.material;
+        const pieces = wallSol.zones[z];
         if (!material || !pieces.length) {
           // Keep the mesh for when the layer comes back; applyView hides it.
-          const inf = this.info.get(key);
-          if (inf) {
-            inf.hasGeometry = false;
+          const layer = this.info.get(key);
+          if (layer) {
+            layer.hasGeometry = false;
           }
           continue;
         }
@@ -70,16 +70,16 @@ export class LayerMeshes {
 
   /** Visibility (peel, legend) and explode offsets only; geometry is untouched. */
   applyView(plan: Plan, view: ViewState): void {
-    for (const [key, inf] of this.info) {
+    for (const [key, layer] of this.info) {
       // info is only set after meshFor, and remove deletes both, so the mesh exists.
       const mesh = this.meshes.get(key)!;
       mesh.visible =
-        inf.hasGeometry &&
-        zoneVisible(inf.zone, view.extPeel, view.intPeel) &&
-        !view.hiddenMaterials.has(inf.material);
-      const f = view.explode ? wallFrame(plan, inf.wallId) : null;
-      const o = f ? explodeOffset(f, inf.zone, view.explode) : {x: 0, y: 0};
-      mesh.position.set(o.x / 1000, 0, -o.y / 1000);
+        layer.hasGeometry &&
+        zoneVisible(layer.zone, view.extPeel, view.intPeel) &&
+        !view.hiddenMaterials.has(layer.material);
+      const frame = view.explode ? wallFrame(plan, layer.wallId) : null;
+      const offset = frame ? explodeOffset(frame, layer.zone, view.explode) : {x: 0, y: 0};
+      mesh.position.set(offset.x / 1000, 0, -offset.y / 1000);
     }
   }
 
