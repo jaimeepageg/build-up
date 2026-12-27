@@ -3,7 +3,8 @@ import { Line, intersectLines } from '../geom2d/line';
 import { zoneThicknesses } from '../model/zones';
 import { WallId } from '../model/types';
 import { WallFrame, boundaryLine } from './frame';
-import { bisectorCut, freeEndCut, mitreCut } from './cuts';
+import { bisectorCut, buttCuts, freeEndCut, mitreCut } from './cuts';
+import { STRUCTURE_ZONE } from '../model/types';
 import { Flag, SolveOptions, ZONE_COUNT, ZoneCuts, noCut } from './types';
 
 /** One wall's end at a two-wall join. Mirrored walls see their zones in reverse order. */
@@ -18,10 +19,10 @@ const STRAIGHT_SAME_DEG = 1;
 const STRAIGHT_DIFF_DEG = 15;
 
 export const endLine = (e: JoinEnd, k: number): Line => boundaryLine(e.frame, k, e.mirrored);
-/** Effective boundary offset (along the effective exterior normal) in the end's own frame. */
-const endOffset = (e: JoinEnd, k: number) => (e.mirrored ? -e.frame.offsets[8 - k] : e.frame.offsets[k]);
-/** Actual zone index for an effective zone index. */
-export const actualZone = (e: JoinEnd, z: number) => (e.mirrored ? ZONE_COUNT - 1 - z : z);
+/** Boundary offset along the end's effective exterior normal (unchanged by mirroring, see boundaryLine). */
+const endOffset = (e: JoinEnd, k: number) => e.frame.offsets[k];
+/** Actual zone index for an effective zone index: mirroring a symmetric wall swaps its two finishes. */
+export const actualZone = (e: JoinEnd, z: number) => (!e.mirrored ? z : z === 0 ? ZONE_COUNT - 1 : z === ZONE_COUNT - 1 ? 0 : z);
 export const endThickness = (e: JoinEnd, z: number) => zoneThicknesses(e.frame.buildUp)[actualZone(e, z)];
 
 /**
@@ -70,9 +71,17 @@ export function joinPair(
   }
   for (let z = 0; z < ZONE_COUNT; z++) {
     if (endThickness(A, z) === 0 && endThickness(B, z) === 0) continue;
-    set(A, a, z, mitreCut(P[z], P[z + 1], A.uOut));
-    set(B, b, z, mitreCut(P[z], P[z + 1], B.uOut));
+    const butt = z === STRUCTURE_ZONE && opts.structureJoint !== 'mitre' && primary !== null
+      && endThickness(A, z) > 0 && endThickness(B, z) > 0;
+    if (butt) {
+      const aIsPrimary = primary === A.frame.wall.id;
+      const r = aIsPrimary ? buttCuts(A, B, z) : buttCuts(B, A, z);
+      set(A, a, z, aIsPrimary ? r.primary : r.secondary);
+      set(B, b, z, aIsPrimary ? r.secondary : r.primary);
+    } else {
+      set(A, a, z, mitreCut(P[z], P[z + 1], A.uOut));
+      set(B, b, z, mitreCut(P[z], P[z + 1], B.uOut));
+    }
   }
-  void opts; void primary; // structure butt joints arrive in Task 6
   return { a, b, flags };
 }

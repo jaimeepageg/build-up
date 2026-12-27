@@ -37,13 +37,17 @@ export function wallFrame(plan: Plan, wallId: WallId): WallFrame | null {
 }
 
 /**
- * Boundary k as an infinite line. Mirroring reindexes the boundaries (k → 8−k), which is how a
- * symmetric wall is made to agree with a neighbour whose exterior is on the other side.
+ * Boundary k as an infinite line. Mirroring is only used for symmetric build-ups (partitions): it
+ * keeps the same offsets but measures them towards the other side, so the wall agrees with a
+ * neighbour whose exterior is on that side. (A plain k → 8−k reindex would be wrong: zero-thick
+ * zones sit at the structure faces, so it would move the structure into the sheathing slot.)
  */
 export function boundaryLine(f: WallFrame, k: number, mirrored = false): Line {
-  const o = f.offsets[mirrored ? 8 - k : k];
-  return { p: add(f.a, scale(f.nExt, o)), d: f.u };
+  return { p: add(f.a, scale(f.nExt, mirrored ? -f.offsets[k] : f.offsets[k])), d: f.u };
 }
+
+/** The exterior normal as the solver sees it: flipped for a mirrored (symmetric) wall. */
+export const effectiveNormal = (f: WallFrame, mirrored: boolean): Vec2 => (mirrored ? scale(f.nExt, -1) : f.nExt);
 
 /** Unit direction from the node into the wall's body. */
 export const outgoing = (f: WallFrame, nodeId: NodeId): Vec2 => (nodeId === f.wall.a ? f.u : scale(f.u, -1));
