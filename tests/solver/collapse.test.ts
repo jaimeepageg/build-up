@@ -1,8 +1,8 @@
-import { solveAll } from '../../src/solver/solve';
-import { findChains } from '../../src/solver/chains';
-import { sampleHouse } from '../../src/model/sample';
-import { makePlan, bayPlan } from '../helpers/plans';
-import { assertConvex, overlappingPairs, errorFlags } from '../helpers/invariants';
+import {solveAll} from '../../src/solver/solve';
+import {findChains} from '../../src/solver/chains';
+import {sampleHouse} from '../../src/model/sample';
+import {makePlan, bayPlan} from '../helpers/plans';
+import {assertConvex, overlappingPairs, errorFlags} from '../helpers/invariants';
 
 // The review's case: without re-joining, the bay's side walls overshoot into each other once the
 // front is shorter than ~150 mm (their service layers overlapped by ~625 mm²).
@@ -29,8 +29,24 @@ test('bay front shrinking to zero: always valid, zones vanish monotonically', ()
 });
 
 test('two structure-primary neighbours of a short zig-zag wall never both run across', () => {
-  const plan = makePlan([[0, 0], [3000, 0], [3000, -150], [6000, -150], [6000, 4000], [0, 4000]],
-    [[1, 2, 'tf200-larch'], [2, 3, 'tf140-larch'], [3, 4, 'tf200-larch'], [4, 5, 'tf140-larch'], [5, 6, 'tf140-larch'], [6, 1, 'tf140-larch']]);
+  const plan = makePlan(
+    [
+      [0, 0],
+      [3000, 0],
+      [3000, -150],
+      [6000, -150],
+      [6000, 4000],
+      [0, 4000],
+    ],
+    [
+      [1, 2, 'tf200-larch'],
+      [2, 3, 'tf140-larch'],
+      [3, 4, 'tf200-larch'],
+      [4, 5, 'tf140-larch'],
+      [5, 6, 'tf140-larch'],
+      [6, 1, 'tf140-larch'],
+    ],
+  );
   expect(overlappingPairs(solveAll(plan))).toEqual([]);
 });
 
@@ -44,13 +60,27 @@ test('zero-length wall mid-drag: no NaN, no throw, wall fully collapsed', () => 
 test('findChains: every wall is in exactly one chain; the sample house splits at its T nodes', () => {
   const plan = sampleHouse();
   const chains = findChains(plan);
-  expect(chains.flatMap(c => c.walls).sort((a, b) => a - b)).toEqual([...plan.walls.keys()].sort((a, b) => a - b));
+  expect(chains.flatMap(c => c.walls).sort((a, b) => a - b)).toEqual(
+    [...plan.walls.keys()].sort((a, b) => a - b),
+  );
   expect(chains.every(c => !c.closed)).toBe(true);
 });
 
 test('findChains: a plain rectangle is one closed chain starting at its lowest wall id', () => {
-  const plan = makePlan([[0, 0], [10, 0], [10, 10], [0, 10]],
-    [[3, 4, 'tf140-larch'], [1, 2, 'tf140-larch'], [2, 3, 'tf140-larch'], [4, 1, 'tf140-larch']]);
+  const plan = makePlan(
+    [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 10],
+    ],
+    [
+      [3, 4, 'tf140-larch'],
+      [1, 2, 'tf140-larch'],
+      [2, 3, 'tf140-larch'],
+      [4, 1, 'tf140-larch'],
+    ],
+  );
   const chains = findChains(plan);
   expect(chains.length).toBe(1);
   expect(chains[0].closed).toBe(true);

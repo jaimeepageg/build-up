@@ -1,4 +1,4 @@
-import { NodeId, Plan } from './types';
+import type {NodeId, Plan} from './types';
 
 /**
  * A made-up single-storey house. The outer loop runs counter-clockwise, so flip=false puts every
@@ -6,21 +6,35 @@ import { NodeId, Plan } from './types';
  * T-junctions where partitions meet external walls, and one partition-on-partition T.
  */
 export function sampleHouse(): Plan {
-  const plan: Plan = { nodes: new Map(), walls: new Map(), primaryOverride: new Map(), wallHeight: 2700, nextId: 1 };
+  const plan: Plan = {
+    nodes: new Map(),
+    walls: new Map(),
+    primaryOverride: new Map(),
+    wallHeight: 2700,
+    nextId: 1,
+  };
   const node = (x: number, y: number): NodeId => {
     const id = plan.nextId++;
-    plan.nodes.set(id, { id, x, y });
+    plan.nodes.set(id, {id, x, y});
     return id;
   };
   const wall = (a: NodeId, b: NodeId, buildUp: string) => {
     const id = plan.nextId++;
-    plan.walls.set(id, { id, a, b, buildUp, flip: false });
+    plan.walls.set(id, {id, a, b, buildUp, flip: false});
   };
 
   const sw = node(0, 0);
-  const bay0 = node(3500, 0), bay1 = node(4100, -600), bay2 = node(5900, -600), bay3 = node(6500, 0);
-  const sT = node(7500, 0), se = node(10000, 0), ne = node(10000, 7000), nT = node(7500, 7000);
-  const nw = node(0, 7000), wT = node(0, 3500), mid = node(7500, 3500);
+  const bay0 = node(3500, 0);
+  const bay1 = node(4100, -600);
+  const bay2 = node(5900, -600);
+  const bay3 = node(6500, 0);
+  const sT = node(7500, 0);
+  const se = node(10000, 0);
+  const ne = node(10000, 7000);
+  const nT = node(7500, 7000);
+  const nw = node(0, 7000);
+  const wT = node(0, 3500);
+  const mid = node(7500, 3500);
 
   wall(sw, bay0, 'tf140-larch');
   wall(bay0, bay1, 'tf140-larch');
