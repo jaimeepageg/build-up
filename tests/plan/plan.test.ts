@@ -6,7 +6,7 @@ import {ZONES} from '../../src/model/types';
 import {HIGHLIGHT_FILL, type PlanUi, SELECTION_FILL, drawPlan} from '../../src/plan/draw';
 import {hitTest} from '../../src/plan/hit';
 import {snapPoint} from '../../src/plan/snap';
-import {PlanView} from '../../src/plan/view';
+import {PlanView, scaleBar} from '../../src/plan/view';
 import {solveAll} from '../../src/solver/solve';
 import type {Flag, Solution} from '../../src/solver/types';
 import {makePlan} from '../helpers/plans';
@@ -76,6 +76,21 @@ test('fitBox shows the whole box, centred, with a margin', () => {
   }
   // The margin is kept: the box does not touch the edges.
   expect(view.toScreen(v(1000, 2000)).x).toBeGreaterThan(50);
+});
+
+// The scale bar must state a round length and draw it at exactly that length on screen, or the
+// plan's sense of size is a lie; it picks the longest round length that fits the space.
+test('scaleBar picks the longest round length that fits, drawn at its true size', () => {
+  for (const scale of [0.02, 0.05, 0.08, 0.2]) {
+    const bar = scaleBar(scale, 120);
+    expect([500, 1000, 2000, 5000, 10000, 20000]).toContain(bar.mm);
+    expect(bar.px).toBeCloseTo(bar.mm * scale, 9);
+    expect(bar.px).toBeLessThanOrEqual(120);
+    const next = [500, 1000, 2000, 5000, 10000, 20000].find(m => m > bar.mm);
+    if (next) {
+      expect(next * scale).toBeGreaterThan(120);
+    }
+  }
 });
 
 // An empty plan has no extent; fit must still give a usable view rather than NaN or Infinity.

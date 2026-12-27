@@ -19,6 +19,7 @@ export interface PanelActions {
   showMaterial(id: MaterialId, visible: boolean): void;
   selectFlag(flag: Flag): void;
   showIn3d(): void;
+  deleteWall(): void;
   /** Light up walls or nodes in the plan while a row naming them is hovered; [] clears. */
   highlight(refs: SelectionRef[]): void;
 }
@@ -29,6 +30,8 @@ export interface PanelState {
   selection: SelectionRef | null;
   hiddenMaterials: Set<MaterialId>;
   tool: 'select' | 'draw';
+  /** The build-up new walls get, shown as the detail when no wall is selected. */
+  newWallBuildUp: string;
 }
 
 export interface FlagCopy {
@@ -149,6 +152,8 @@ export class Panel {
       this.actions.selectFlag(s.sol.flags[id]);
     } else if (t.dataset.act === 'show3d') {
       this.actions.showIn3d();
+    } else if (t.dataset.act === 'delete') {
+      this.actions.deleteWall();
     }
   }
 
@@ -183,17 +188,20 @@ function selectionHtml(s: PanelState): string {
       b =>
         `<option value="${b.id}"${b.id === w.buildUp ? ' selected' : ''}>${esc(b.name)}</option>`,
     ).join('');
-    return `<h3>Wall ${w.id} <span class="dim">${length.toFixed(2)} m</span></h3>
+    return `<div class="controls">
+      <h3>Wall ${w.id} <span class="dim">${length.toFixed(2)} m</span></h3>
       <label class="field"><span>Build-up</span>
         <select data-act="buildUp" data-id="${w.id}">${options}</select></label>
       <div class="actions">
         <button data-act="flip" data-id="${w.id}" title="Swap which side is the exterior">Flip inside and outside</button>
         <button data-act="show3d" title="Frame this wall in the 3D view">Show in 3D</button>
+        <button class="danger" data-act="delete" title="Delete this wall (Delete key). Undo brings it back.">Delete wall</button>
       </div>
       <div class="corners">
         ${cornerHtml(s, w.a, 'Start corner', w.id)}
         ${cornerHtml(s, w.b, 'End corner', w.id)}
-      </div>`;
+      </div></div>
+      ${detailHtml(w.buildUp, 'This wall')}`;
   }
   if (sel?.kind === 'node' && s.plan.nodes.has(sel.id)) {
     const n = incidentWalls(s.plan, sel.id).length;
@@ -203,16 +211,18 @@ function selectionHtml(s: PanelState): string {
       <div class="actions"><button data-act="show3d" title="Frame this corner in the 3D view">Show in 3D</button></div>`;
   }
   if (s.tool === 'draw') {
-    return `<h3>Drawing walls</h3>
+    return `<div class="controls"><h3>Drawing walls</h3>
       <p>Click to place each corner. Press Esc to finish the run.</p>
-      <p class="dim">New walls use the build-up chosen in the toolbar.</p>`;
+      <p class="dim">New walls use the build-up chosen in the toolbar. Undo takes back the last wall.</p></div>
+      ${detailHtml(s.newWallBuildUp, 'New walls')}`;
   }
-  return `<h3>Nothing selected</h3>
+  return `<div class="controls"><h3>Nothing selected</h3>
     <ul class="tips">
       <li>Drag a corner to reshape the house. The layers re-join in 3D as you drag.</li>
-      <li>Click a wall to change its build-up or flip it.</li>
+      <li>Click a wall to change its build-up, flip it or delete it.</li>
       <li>Click a corner to choose which wall runs through.</li>
-    </ul>`;
+    </ul></div>
+    ${detailHtml(s.newWallBuildUp, 'New walls')}`;
 }
 
 /** One end of a wall, or a selected node: which wall runs through, or why nothing does. */
@@ -266,19 +276,24 @@ const SWATCH_H = 14;
 /** A small sample of the material as the section shows it: its colour and its hatch. */
 function swatch(color: number, hatch: HatchKind): string {
   const bg = `#${color.toString(16).padStart(6, '0')}`;
-  // The cut-face shader inks at 30% of the material colour; the swatch does the same.
+  const ink = inkOf(color);
+  return `<svg class="swatch" width="${SWATCH_W}" height="${SWATCH_H}" viewBox="0 0 ${SWATCH_W} ${SWATCH_H}" aria-hidden="true"><rect width="${SWATCH_W}" height="${SWATCH_H}" fill="${bg}"/>${hatchMarks(hatch, ink, SWATCH_W, SWATCH_H)}</svg>`;
+}
+
+/** The section ink for a material: 30% of its colour, as the cut-face shader draws it. */
+function inkOf(color: number): string {
   const r = (color >> 16) & 255;
   const g = (color >> 8) & 255;
   const b = color & 255;
-  const ink = `rgb(${Math.round(r * 0.3)},${Math.round(g * 0.3)},${Math.round(b * 0.3)})`;
-  return `<svg class="swatch" width="${SWATCH_W}" height="${SWATCH_H}" viewBox="0 0 ${SWATCH_W} ${SWATCH_H}" aria-hidden="true"><rect width="${SWATCH_W}" height="${SWATCH_H}" fill="${bg}"/>${hatchMarks(hatch, ink)}</svg>`;
+  return `rgb(${Math.round(r * 0.3)},${Math.round(g * 0.3)},${Math.round(b * 0.3)})`;
 }
 
-function hatchMarks(hatch: HatchKind, ink: string): string {
+/** Hatch marks filling a w × h box; drawn past its edges, so the caller clips. */
+function hatchMarks(hatch: HatchKind, ink: string, w: number, h: number): string {
   const lines = (slope: number) => {
     let d = '';
-    for (let x = -SWATCH_H * 2; x < SWATCH_W + SWATCH_H; x += 4) {
-      d += `M${x} ${SWATCH_H}L${(x + SWATCH_H / slope).toFixed(2)} 0`;
+    for (let x = -h * 2; x < w + h; x += 4) {
+      d += `M${x} ${h}L${(x + h / slope).toFixed(2)} 0`;
     }
     return d;
   };
@@ -293,9 +308,9 @@ function hatchMarks(hatch: HatchKind, ink: string): string {
       return stroke(lines(1) + lines(-1));
     case 'zigzag': {
       let d = '';
-      for (const y of [5, 11]) {
+      for (let y = 5; y < h + 3; y += 6) {
         d += `M0 ${y}`;
-        for (let x = 3; x <= SWATCH_W; x += 3) {
+        for (let x = 3; x <= w; x += 3) {
           d += `L${x} ${(x / 3) % 2 ? y - 2.5 : y}`;
         }
       }
@@ -303,15 +318,16 @@ function hatchMarks(hatch: HatchKind, ink: string): string {
     }
     case 'dots': {
       let out = '';
-      for (let x = 2.5; x < SWATCH_W; x += 5) {
-        for (let y = 2.5; y < SWATCH_H; y += 5) {
+      for (let x = 2.5; x < w; x += 5) {
+        for (let y = 2.5; y < h; y += 5) {
           out += dot(x, y);
         }
       }
       return out;
     }
-    case 'stipple':
-      return [
+    case 'stipple': {
+      // The swatch's eight dots, repeated to fill the box.
+      const tile = [
         [3, 3],
         [9, 7],
         [15, 2],
@@ -320,13 +336,109 @@ function hatchMarks(hatch: HatchKind, ink: string): string {
         [12, 12],
         [18, 5],
         [24, 3],
-      ]
-        .map(([x, y]) => dot(x, y))
-        .join('');
+      ];
+      let out = '';
+      for (let ox = 0; ox < w; ox += SWATCH_W) {
+        for (let oy = 0; oy < h; oy += SWATCH_H) {
+          out += tile.map(([x, y]) => dot(ox + x, oy + y)).join('');
+        }
+      }
+      return out;
+    }
     default:
       // 'solid': membranes are a flat colour.
       return '';
   }
+}
+
+export interface Band {
+  y: number;
+  h: number;
+}
+
+/**
+ * Bands for layers stacked top to bottom in a given height: each gets the minimum, and the rest of
+ * the height is shared in proportion to thickness, so thick layers read thick and membranes still show.
+ */
+export function detailBands(thicknesses: number[], height: number, min: number): Band[] {
+  const total = thicknesses.reduce((a, t) => a + t, 0);
+  const spare = Math.max(0, height - min * thicknesses.length);
+  let y = 0;
+  return thicknesses.map(t => {
+    const band = {y, h: min + (total > 0 ? (spare * t) / total : 0)};
+    y += band.h;
+    return band;
+  });
+}
+
+/**
+ * Label positions near their wanted centres, in order, at least gap apart and at least gap / 2 from
+ * either end of the height: pushed down past any label above, then up from the bottom if they overflow.
+ */
+export function spreadLabels(centres: number[], gap: number, height: number): number[] {
+  const ys: number[] = [];
+  centres.forEach((c, i) => {
+    ys.push(Math.max(c, i ? ys[i - 1] + gap : gap / 2));
+  });
+  for (let i = ys.length - 1; i >= 0; i--) {
+    ys[i] = Math.min(ys[i], i === ys.length - 1 ? height - gap / 2 : ys[i + 1] - gap);
+  }
+  return ys;
+}
+
+const DETAIL_W = 270;
+const DETAIL_BAND_W = 46;
+const DETAIL_H = 136;
+const DETAIL_MIN_BAND = 3;
+const DETAIL_LABEL_GAP = 15;
+const DETAIL_PAD = 16;
+/** Membranes are drawn 2 mm thick only so they show; their thickness is not a dimension. */
+const MEMBRANE_FNS = new Set(['weather', 'airtight']);
+
+/** The build-up as a construction detail: layers from outside to inside, each named and dimensioned. */
+function detailHtml(buildUpId: string, caption: string): string {
+  const bu = getBuildUp(buildUpId);
+  const bands = detailBands(
+    bu.layers.map(l => l.thickness),
+    DETAIL_H,
+    DETAIL_MIN_BAND,
+  );
+  const ys = spreadLabels(
+    bands.map(b => b.y + b.h / 2),
+    DETAIL_LABEL_GAP,
+    DETAIL_H,
+  );
+  const top = DETAIL_PAD;
+  const x1 = DETAIL_BAND_W;
+  const xLabel = x1 + 30;
+  let svg = '';
+  bu.layers.forEach((l, i) => {
+    const m = MATERIALS[l.material];
+    const b = bands[i];
+    const fill = `#${m.color.toString(16).padStart(6, '0')}`;
+    svg += `<svg x="0" y="${(top + b.y).toFixed(2)}" width="${x1}" height="${b.h.toFixed(2)}"><rect width="${x1}" height="${b.h.toFixed(2)}" fill="${fill}"/>${hatchMarks(m.hatch, inkOf(m.color), x1, b.h)}</svg>`;
+    const yc = top + b.y + b.h / 2;
+    const yl = top + ys[i];
+    svg += `<path class="leader" d="M${x1 - 6} ${yc.toFixed(2)}H${x1 + 8}L${xLabel - 6} ${yl.toFixed(2)}H${xLabel - 2}"/>`;
+    svg += `<circle class="leader-dot" cx="${x1 - 6}" cy="${yc.toFixed(2)}" r="1.6"/>`;
+    svg += `<text class="layer-name" x="${xLabel}" y="${yl.toFixed(2)}">${esc(l.name)}</text>`;
+    if (!MEMBRANE_FNS.has(l.fn)) {
+      svg += `<text class="layer-mm" x="${DETAIL_W}" y="${yl.toFixed(2)}">${formatMm(l.thickness)}</text>`;
+    }
+  });
+  // Outline the whole build-up like a cut wall: heavier than the layer joints.
+  svg += `<rect class="cut" x="0.5" y="${top}" width="${x1 - 1}" height="${DETAIL_H}"/>`;
+  svg += `<text class="side" x="0" y="${top - 5}">Outside</text>`;
+  svg += `<text class="side" x="0" y="${top + DETAIL_H + 12}">Inside</text>`;
+  const total = bu.layers.filter(l => !MEMBRANE_FNS.has(l.fn)).reduce((a, l) => a + l.thickness, 0);
+  return `<figure class="detail" aria-label="${esc(bu.name)} build-up, outside to inside">
+    <figcaption><span class="dim">${esc(caption)}</span> <b class="detail-name">${esc(bu.name)}</b> <span class="total">${formatMm(total)} mm</span></figcaption>
+    <svg viewBox="0 0 ${DETAIL_W} ${DETAIL_H + DETAIL_PAD * 2}" width="${DETAIL_W}" height="${DETAIL_H + DETAIL_PAD * 2}" aria-hidden="true">${svg}</svg>
+  </figure>`;
+}
+
+function formatMm(mm: number): string {
+  return Number.isInteger(mm) ? String(mm) : mm.toFixed(1);
 }
 
 function flagsHtml(flags: Flag[]): string {

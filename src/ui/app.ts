@@ -1,10 +1,11 @@
 import {type Vec2, dist, v} from '../geom2d/vec';
 import {setBuildUp, swapPrimary, toggleFlip} from '../model/edit';
-import {loadPlan, nodePos, savePlan} from '../model/plan';
+import {deserializePlan, loadPlan, nodePos, savePlan, serializePlan} from '../model/plan';
 import {sampleHouse} from '../model/sample';
 import type {NodeId, Plan} from '../model/types';
 import {type ChangeEvent, PlanController, type SelectionRef} from '../plan/controller';
-import {drawPlan} from '../plan/draw';
+import {drawPlan, drawScaleBar} from '../plan/draw';
+import {History} from '../plan/history';
 import {PlanView} from '../plan/view';
 import {
   type SectionParams,
@@ -90,6 +91,8 @@ export class App {
   /** What a hovered panel row names, lit up in the plan. */
   private highlight: SelectionRef[] = [];
   private readonly status: HTMLElement;
+  /** Each finished edit, so it can be undone; the drag in progress is committed when it ends. */
+  private history: History;
 
   constructor(root: HTMLElement) {
     root.innerHTML = LAYOUT;
@@ -97,6 +100,7 @@ export class App {
     this.canvas = root.querySelector('canvas')!;
     this.status = root.querySelector<HTMLElement>('.status')!;
     this.plan = loadPlan();
+    this.history = new History(serializePlan(this.plan));
     this.sol = solveAll(this.plan);
     this.controller = new PlanController(this.plan, e => this.onChange(e));
     this.controller.solution = this.sol;
@@ -115,7 +119,10 @@ export class App {
         },
         drawBuildUp: id => {
           this.controller.currentBuildUp = id;
+          this.refreshPanel();
         },
+        undo: () => this.undo(),
+        redo: () => this.redo(),
         peel: (ext, int) => {
           this.view.extPeel = ext;
           this.view.intPeel = int;
@@ -150,6 +157,7 @@ export class App {
       },
       selectFlag: f => this.selectFlag(f),
       showIn3d: () => this.showIn3d(),
+      deleteWall: () => this.controller.deleteSelected(),
       highlight: refs => {
         this.highlight = refs;
         this.needsDraw = true;
@@ -162,6 +170,10 @@ export class App {
     new ResizeObserver(() => this.resizeCanvas()).observe(this.canvas.parentElement!);
     this.resizeCanvas();
     this.focus3d();
+    // Canvas text is drawn once; redraw when the web font arrives so labels use it too.
+    document.fonts.ready.then(() => {
+      this.needsDraw = true;
+    });
     requestAnimationFrame(() => this.frame());
   }
 
@@ -195,9 +207,14 @@ export class App {
       this.pendingMoved.clear();
       this.setSolution(r.solution, r.changed);
     }
-    if (this.needsSave) {
+    // Mid-drag, or after only the start of a run, the plan is part-way through one edit; it is
+    // saved and recorded once that edit is finished.
+    if (this.needsSave && !this.controller.dragging && !this.controller.startingChain) {
       this.needsSave = false;
       savePlan(this.plan);
+      if (this.history.commit(serializePlan(this.plan))) {
+        this.showHistory();
+      }
     }
     if (this.needsDraw) {
       this.needsDraw = false;
@@ -222,6 +239,7 @@ export class App {
       selection: this.controller.selection,
       hiddenMaterials: this.view.hiddenMaterials,
       tool: this.controller.tool,
+      newWallBuildUp: this.controller.currentBuildUp,
     });
     const sel = this.controller.selection;
     this.toolbar.setWallSelected(sel?.kind === 'wall' && this.plan.walls.has(sel.id));
@@ -256,6 +274,8 @@ export class App {
       highlight: this.highlight,
       grid: this.controller.snapGrid,
     });
+    const box = this.canvas.getBoundingClientRect();
+    drawScaleBar(ctx, this.planView, box.width, box.height);
     this.canvas.style.cursor = this.panFrom
       ? 'grabbing'
       : this.spaceDown
@@ -327,6 +347,15 @@ export class App {
       }
       if (e.key === ' ') {
         this.spaceDown = true;
+      } else if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'z' || e.key === 'y')) {
+        e.preventDefault();
+        if (e.key === 'y' || e.shiftKey) {
+          this.redo();
+        } else {
+          this.undo();
+        }
+      } else if (e.metaKey || e.ctrlKey) {
+        return;
       } else if (e.key === 'v' || e.key === 'd') {
         this.setTool(e.key === 'v' ? 'select' : 'draw');
       } else if (e.key === 'f') {
@@ -460,21 +489,51 @@ export class App {
     }
   }
 
+  /** Loading the sample is an edit like any other, so undo brings the previous plan back. */
   private resetSample(): void {
-    if (!window.confirm('Replace the current plan with the sample house?')) {
-      return;
+    this.replacePlan(sampleHouse(), true);
+    this.needsSave = true;
+  }
+
+  private undo(): void {
+    const s = this.history.undo();
+    if (s !== null) {
+      this.replacePlan(deserializePlan(s), false);
+      this.needsSave = true;
+      this.showHistory();
     }
-    this.plan = sampleHouse();
+  }
+
+  private redo(): void {
+    const s = this.history.redo();
+    if (s !== null) {
+      this.replacePlan(deserializePlan(s), false);
+      this.needsSave = true;
+      this.showHistory();
+    }
+  }
+
+  private showHistory(): void {
+    this.toolbar.setHistory(this.history.canUndo, this.history.canRedo);
+  }
+
+  /** Swap in a whole plan. Undo keeps the view where it is; a new plan is framed afresh. */
+  private replacePlan(plan: Plan, frame: boolean): void {
+    this.plan = plan;
     this.controller.setPlan(this.plan);
     this.sol = solveAll(this.plan);
     this.controller.solution = this.sol;
-    this.sectionAnchor = planCentre(this.plan);
+    this.pendingMoved.clear();
+    this.pendingTopology = false;
+    if (frame) {
+      this.sectionAnchor = planCentre(this.plan);
+      this.needsFit = true;
+      this.resizeCanvas();
+      this.focus3d();
+    }
     this.layers.setSection(this.plan, this.sol, this.view, this.sectionAnchor);
-    this.needsFit = true;
-    this.resizeCanvas();
-    this.focus3d();
     this.refreshPanel();
-    this.needsSave = true;
+    this.needsDraw = true;
   }
 
   /** The largest distance of a node from the plan centre, at least the wall height. */

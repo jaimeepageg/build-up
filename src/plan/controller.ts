@@ -45,6 +45,8 @@ export class PlanController {
   private toolValue: 'select' | 'draw' = 'select';
   /** The wall the next drawn wall continues from, for flipToMatch. */
   private prevWall: WallId | null = null;
+  /** Whether the run being drawn has made a wall yet. */
+  private chainHasWall = false;
   private drag: Drag | null = null;
   private selectionAtPress: SelectionRef | null = null;
 
@@ -74,6 +76,7 @@ export class PlanController {
     this.hover = null;
     this.drawFrom = null;
     this.prevWall = null;
+    this.chainHasWall = false;
     this.drag = null;
   }
 
@@ -152,16 +155,33 @@ export class PlanController {
     if (key === 'Escape') {
       this.endChain();
     } else if (key === 'Delete' || key === 'Backspace') {
-      const sel = this.selection;
-      if (sel?.kind === 'wall' && this.plan.walls.has(sel.id)) {
-        // The chain or drag may refer to this wall or the nodes deleteWall removes with it.
-        this.endChain();
-        this.drag = null;
-        deleteWall(this.plan, sel.id);
-        this.selection = null;
-        this.onChange({kind: 'topology'});
-      }
+      this.deleteSelected();
     }
+  }
+
+  /** Delete the selected wall; returns false, changing nothing, if no wall is selected. */
+  deleteSelected(): boolean {
+    const sel = this.selection;
+    if (sel?.kind !== 'wall' || !this.plan.walls.has(sel.id)) {
+      return false;
+    }
+    // The chain or drag may refer to this wall or the nodes deleteWall removes with it.
+    this.endChain();
+    this.drag = null;
+    deleteWall(this.plan, sel.id);
+    this.selection = null;
+    this.onChange({kind: 'topology'});
+    return true;
+  }
+
+  /** A run has its start but no wall yet; its first wall and its start make one undo step. */
+  get startingChain(): boolean {
+    return this.drawFrom !== null && !this.chainHasWall;
+  }
+
+  /** Whether a node or wall is being dragged; a drag becomes one undo step when it ends. */
+  get dragging(): boolean {
+    return this.drag !== null;
   }
 
   /** The snap grid step in mm, or null when grid snapping is off. */
@@ -254,6 +274,7 @@ export class PlanController {
         flipToMatch(this.plan, from, this.prevWall),
       );
     this.drawFrom = to;
+    this.chainHasWall = true;
     this.onChange({kind: 'topology'});
   }
 
@@ -272,6 +293,7 @@ export class PlanController {
     const n = this.drawFrom;
     this.drawFrom = null;
     this.prevWall = null;
+    this.chainHasWall = false;
     // A chain ended after its first click leaves a node with no walls. There is no deleteNode
     // edit, and deleteWall only removes nodes it orphans, so remove it here.
     if (n !== null && this.plan.nodes.has(n) && incidentWalls(this.plan, n).length === 0) {

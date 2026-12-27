@@ -6,6 +6,21 @@ const FIT_MARGIN_MM = 1000;
 /** Extent shown when fitting a plan with no nodes. */
 const EMPTY_PLAN_HALF_MM = 5000;
 
+/** Lengths a scale bar may show, in mm: round numbers a reader can take in at a glance. */
+const SCALE_BAR_MM = [500, 1000, 2000, 5000, 10000, 20000];
+
+export interface ScaleBar {
+  mm: number;
+  px: number;
+}
+
+/** The longest round length no longer than maxPx on screen at this scale (px per mm). */
+export function scaleBar(scale: number, maxPx: number): ScaleBar {
+  const fits = SCALE_BAR_MM.filter(mm => mm * scale <= maxPx);
+  const mm = fits.length ? fits[fits.length - 1] : SCALE_BAR_MM[0];
+  return {mm, px: mm * scale};
+}
+
 /** World (mm, Y up) to screen (px, Y down): screen = pan + world · scale, with Y negated. */
 export class PlanView {
   /** Pixels per millimetre. */

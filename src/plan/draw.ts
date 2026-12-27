@@ -4,7 +4,7 @@ import {nodePos} from '../model/plan';
 import {type Plan, ZONES} from '../model/types';
 import type {Solution} from '../solver/types';
 import type {SnapResult} from './snap';
-import type {PlanView} from './view';
+import {type PlanView, scaleBar} from './view';
 
 export interface PlanUi {
   selection: {kind: 'wall' | 'node'; id: number} | null;
@@ -43,6 +43,41 @@ const ARROW_PX = 6;
 const END_LABEL_OFFSET_PX = 10;
 
 /** Clear the canvas and draw the plan: grid, layer pieces, centre lines, nodes, overlays. */
+/** The page's typeface, so canvas labels match the rest of the interface. */
+const LABEL_FONT = "'Barlow Condensed', 'Barlow', system-ui, sans-serif";
+const SCALE_BAR_MAX_PX = 110;
+const SCALE_BAR_INSET_PX = 14;
+
+/** A drawing's scale bar in the bottom right: alternate black and white halves, labelled in metres. */
+export function drawScaleBar(
+  ctx: CanvasRenderingContext2D,
+  view: PlanView,
+  w: number,
+  h: number,
+): void {
+  const bar = scaleBar(view.scale, SCALE_BAR_MAX_PX);
+  const x1 = w - SCALE_BAR_INSET_PX;
+  const x0 = x1 - bar.px;
+  const y = h - SCALE_BAR_INSET_PX - 4;
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = GRAPHITE;
+  for (let i = 0; i < 2; i++) {
+    ctx.fillStyle = i ? '#ffffff' : GRAPHITE;
+    ctx.fillRect(x0 + (i * bar.px) / 2, y, bar.px / 2, 4);
+  }
+  ctx.strokeRect(x0 + 0.5, y + 0.5, bar.px - 1, 4);
+  ctx.fillStyle = GRAPHITE;
+  ctx.font = `500 11px ${LABEL_FONT}`;
+  ctx.textBaseline = 'bottom';
+  ctx.textAlign = 'left';
+  ctx.fillText('0', x0, y - 2);
+  ctx.textAlign = 'right';
+  const m = bar.mm / 1000;
+  ctx.fillText(`${Number.isInteger(m) ? m : m.toFixed(1)} m`, x1, y - 2);
+  ctx.restore();
+}
+
 export function drawPlan(
   ctx: CanvasRenderingContext2D,
   plan: Plan,
@@ -232,7 +267,7 @@ function endLabels(ctx: CanvasRenderingContext2D, a: Vec2, b: Vec2): void {
     return;
   }
   const u = v((b.x - a.x) / l, (b.y - a.y) / l);
-  ctx.font = '11px system-ui, sans-serif';
+  ctx.font = `500 11px ${LABEL_FONT}`;
   ctx.fillStyle = ACCENT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

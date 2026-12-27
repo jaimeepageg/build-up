@@ -468,3 +468,53 @@ test('setPlan clears the selection and any chain in progress', () => {
   expect(c.drawFrom).toBeNull();
   expect(c.hover).toBeNull();
 });
+
+// The panel's Delete wall button goes through the same path as the key, so both leave the
+// controller in the same state; with nothing selected it does nothing and says so.
+test('deleteSelected removes the selected wall and reports whether it did', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+    ],
+    [
+      [1, 2, 'tf140-larch'],
+      [2, 3, 'tf140-larch'],
+    ],
+  );
+  const events: ChangeEvent[] = [];
+  const c = new PlanController(plan, e => events.push(e));
+  expect(c.deleteSelected()).toBe(false);
+  click(c, 4000, 1500);
+  expect(c.deleteSelected()).toBe(true);
+  expect([...plan.walls.keys()]).toEqual([1]);
+  expect(c.selection).toBeNull();
+  expect(events.at(-1)).toEqual({kind: 'topology'});
+});
+
+// Undo records finished edits. A run's first click only places its start (splitting a wall if it
+// lands on one), so the app waits for the first wall: undoing a drawn wall then takes one step.
+test('startingChain is true only between the first click of a run and its first wall', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [4000, 0],
+    ],
+    [[1, 2, 'tf140-larch']],
+  );
+  const c = new PlanController(plan, () => {});
+  c.tool = 'draw';
+  expect(c.startingChain).toBe(false);
+  click(c, 2000, 0);
+  expect(c.startingChain).toBe(true);
+  click(c, 2000, 3000);
+  expect(c.startingChain).toBe(false);
+  click(c, 0, 3000);
+  expect(c.startingChain).toBe(false);
+  c.keyDown('Escape');
+  click(c, 4000, 0);
+  expect(c.startingChain).toBe(true);
+  c.keyDown('Escape');
+  expect(c.startingChain).toBe(false);
+});

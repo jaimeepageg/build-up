@@ -9,16 +9,18 @@ It is written in TypeScript with no geometry, CSG or triangulation library. thre
 `npm run dev` opens the app. The plan is on the left and the 3D model on the right; every edit in the plan rebuilds the model as you make it. It opens the plan saved in the browser, or the built-in sample house if none is saved.
 
 - **Toolbar:** split so each half sits over the view it controls.
-  - Over the plan: Select and Draw, the build-up for new walls, snap to grid, and "Load sample house…".
+  - Over the plan: Select and Draw, Undo and Redo, the build-up for new walls, snap to grid, and "Load sample house".
   - Over the model: peel outside, peel inside and explode, each showing its value.
 - **Section card** (over the 3D view): turns the section cut on and sets its position, rotation and tilt. Two presets: a cut square across the selected wall, turned so its cut face looks at the camera, and a plan cut at 1.2 m.
 - **Panel:**
-  - **Selection:** a wall's length, build-up, "Flip inside and outside" and "Show in 3D", which frames it in the 3D view. Each end says which wall runs through, as a pair of buttons; pressing the other one swaps it. Where nothing can run through, it says why.
+  - **Selection:** a wall's length, build-up, "Flip inside and outside", "Show in 3D", which frames it in the 3D view, and "Delete wall". Each end says which wall runs through, as a pair of buttons; pressing the other one swaps it. Where nothing can run through, it says why. Beside it, the wall's build-up is drawn as a construction detail: its layers from outside to inside, in proportion, each named with its thickness. With no wall selected, the detail shows the build-up new walls get.
   - **Materials:** a key from exterior to interior, each with a swatch of its section hatch and a checkbox that hides it in 3D.
   - **Warnings:** each flag with a title and what to do about it. Hovering a warning, or a wall named in the panel, highlights it in the plan. Clicking a warning selects its wall and zooms the plan to it.
-- **Plan view:** draws the snap grid when snapping is on, a section mark with arrows pointing into the half that is kept, and "start" and "end" at the selected wall's ends. The wheel zooms; the middle button, or Space with the left button, pans. Keys: V selects, D draws, F fits the plan, Escape ends a chain, Delete or Backspace removes the selected wall.
+- **Plan view:** draws the snap grid when snapping is on, a scale bar, a section mark with arrows pointing into the half that is kept, and "start" and "end" at the selected wall's ends. The wheel zooms; the middle button, or Space with the left button, pans. Keys: V selects, D draws, F fits the plan, Escape ends a chain, Delete or Backspace removes the selected wall, ⌘Z or Ctrl+Z undoes, and ⇧⌘Z or Ctrl+Y redoes.
 - **3D view:** drag to orbit, scroll to zoom; "Reset view" frames the whole house again.
+- **Undo:** every finished edit is one step: a drag, a wall drawn (with the click that started it), a delete, a panel change, or loading the sample. The last 100 are kept.
 - **Autosave:** the plan is saved to the browser after every change.
+- **Fonts:** Barlow and Barlow Condensed, loaded from Google Fonts; without them the page falls back to the system font.
 
 ## Commands
 
@@ -50,7 +52,7 @@ npm run build      # type-check, then production build into dist/
 
 - **Plan:** nodes and walls with numeric ids, wall height, and optional overrides of which wall runs through at a junction.
 - **Build-up presets:** TF-140 larch, TF-200 larch, TF-140 render and an 89 mm partition. Each comes with zone thicknesses and offsets.
-- **Edit operations:** add, move, translate, delete, split and merge, plus changing a wall's build-up, flipping it, and swapping which wall runs through.
+- **Edit operations:** add, move, translate, delete, split and merge, plus changing a wall's build-up, flipping it, and swapping which wall runs through. Deleting a wall that joined another mid-span merges the two halves it leaves back into one wall, when they run straight on with the same build-up and exterior side.
 - **Saving:** `localStorage` under `build-up:plan:v1`, with strict checks on load. A plan that fails to load is replaced by the sample house.
 - **Sample house:** a rectangle with a splayed bay on one side and three partitions.
 
@@ -87,6 +89,7 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 - **`PlanView`:** zoom and pan, and conversion between screen pixels (Y down) and plan millimetres (Y up).
 - **Hit-testing:** finds the node or wall under a point. Nodes win, then a wall's location line, then, given the solution, the wall whose layer pieces contain the point, so a click anywhere on a wall's thickness selects it.
 - **Snapping:** tries, in order, an existing node, a point along a wall, a 15° angle from the previous point of the chain (with the length rounded to the grid), the grid, then nothing.
+- **`History`:** undo and redo over serialized snapshots of the plan, one per finished edit.
 - **`drawPlan`:** draws the plan on a canvas: the snap grid, layer pieces in their material colours, centre lines, nodes, the selection and highlighted walls, flag markers, the drawing preview and the section mark.
 - **`PlanController`:** turns pointer and key input, in plan millimetres, into edit operations. It has no DOM code.
   - Select: drag a node or a wall. Dropping a node on another node merges them; dropping it on a wall splits the wall and joins it.

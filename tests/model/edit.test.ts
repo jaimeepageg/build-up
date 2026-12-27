@@ -152,3 +152,60 @@ test('splitWall re-points a primary override at the old b-node to the new half',
   const half = [...p.walls.values()].find(x => x.a === n && x.b === b)!;
   expect(p.primaryOverride.get(b)).toBe(half.id);
 });
+
+// Drawing a wall onto another splits the host wall in two. Deleting the drawn wall must give the
+// host wall back whole: otherwise a stray corner stays on it and a click selects only half of it.
+test('deleteWall heals a straight split it leaves behind into one wall with the original ends', () => {
+  const p = createPlan();
+  const a = addNode(p, v(0, 0));
+  const b = addNode(p, v(4000, 0));
+  const host = addWall(p, a, b, 'tf140-larch', true);
+  const mid = splitWall(p, host, v(1500, 0));
+  const t = addNode(p, v(1500, 2000));
+  const drawn = addWall(p, mid, t, 'partition-89', false);
+  expect(p.walls.size).toBe(3);
+  deleteWall(p, drawn);
+  expect(p.walls.size).toBe(1);
+  expect(p.nodes.has(mid)).toBe(false);
+  expect(p.walls.get(host)).toMatchObject({a, b, flip: true, buildUp: 'tf140-larch'});
+});
+
+// Healing must never change the shape or the build-up, so it only happens where the two walls
+// left at the corner run straight on with the same build-up and the same exterior side.
+test.each([
+  ['a bend', v(4000, 500), 'tf140-larch', false],
+  ['a change of build-up', v(4000, 0), 'tf140-render', false],
+  ['exteriors on opposite sides', v(4000, 0), 'tf140-larch', true],
+] as const)('deleteWall keeps the corner at %s', (_, end, buildUp, flipSecond) => {
+  const p = createPlan();
+  const a = addNode(p, v(0, 0));
+  const mid = addNode(p, v(1500, 0));
+  const b = addNode(p, end);
+  addWall(p, a, mid, 'tf140-larch', false);
+  addWall(p, mid, b, buildUp, flipSecond);
+  const t = addNode(p, v(1500, 2000));
+  const drawn = addWall(p, mid, t, 'partition-89', false);
+  deleteWall(p, drawn);
+  expect(p.walls.size).toBe(2);
+  expect(p.nodes.has(mid)).toBe(true);
+});
+
+// A choice of which wall runs through, made at the far end of the half that goes away, must
+// survive the heal by moving to the merged wall.
+test('deleteWall healing re-points a primary override on the removed half to the merged wall', () => {
+  const p = createPlan();
+  const a = addNode(p, v(0, 0));
+  const b = addNode(p, v(4000, 0));
+  const c = addNode(p, v(4000, 3000));
+  const host = addWall(p, a, b, 'tf140-larch', false);
+  addWall(p, b, c, 'tf140-larch', false);
+  const mid = splitWall(p, host, v(1500, 0));
+  const half = [...p.walls.values()].find(w => w.a === mid || w.b === mid)!;
+  const otherHalf = [...p.walls.values()].find(
+    w => w.id !== host && w.id !== half.id && (w.a === mid || w.b === mid),
+  )!;
+  p.primaryOverride.set(b, otherHalf.id);
+  const drawn = addWall(p, mid, addNode(p, v(1500, 2000)), 'partition-89', false);
+  deleteWall(p, drawn);
+  expect(p.primaryOverride.get(b)).toBe(host);
+});

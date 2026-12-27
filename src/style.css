@@ -1,6 +1,8 @@
 /*
- * A drafting sheet: white chrome around one drafting-grey drawing area, graphite ink, and a single
- * violet accent kept for selection so it never reads as a material.
+ * A drafting sheet: a graphite border strip above, white chrome around one drafting-grey drawing
+ * area, graphite ink, and a single violet accent kept for selection so it never reads as a material.
+ * Barlow is drawn from DIN lettering, the alphabet of technical drawings; the condensed cut sets
+ * headings, labels and dimensions the way they are lettered on a drawing.
  */
 :root {
   --sheet: #ffffff;
@@ -12,6 +14,11 @@
   --error: #c62828;
   --info: #b7791f;
   --hover: #f2f4f5;
+  --strip-text: #e9ecee;
+  --strip-muted: #9aa3ab;
+  --strip-rule: rgba(233, 236, 238, 0.16);
+  --body: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --lettering: "Barlow Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -20,10 +27,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  font:
-    13px / 1.45 ui-sans-serif,
-    system-ui,
-    sans-serif;
+  font: 14px / 1.4 var(--body);
   font-variant-numeric: tabular-nums;
   color: var(--graphite);
   background: var(--drafting);
@@ -32,7 +36,7 @@ body {
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-rows: auto 1fr 200px;
+  grid-template-rows: auto 1fr 228px;
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -40,35 +44,52 @@ body {
 }
 
 /* Controls */
+/* Controls read their colours from variables, so the dark strip can restyle them by redefining them. */
+:root {
+  --control-fg: var(--graphite);
+  --control-bg: var(--sheet);
+  --control-line: var(--hairline);
+  --control-line-hover: var(--pencil);
+  --control-muted: var(--pencil);
+  --control-on-fg: #fff;
+  --control-on-bg: var(--graphite);
+}
 button,
 select {
-  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
   padding: 0 10px;
   font: inherit;
-  color: var(--graphite);
-  background: var(--sheet);
-  border: 1px solid var(--hairline);
+  color: var(--control-fg);
+  background: var(--control-bg);
+  border: 1px solid var(--control-line);
   border-radius: 2px;
   cursor: pointer;
 }
 select:hover {
-  border-color: var(--pencil);
+  border-color: var(--control-line-hover);
+}
+select option {
+  color: var(--graphite);
+  background: var(--sheet);
 }
 button:disabled {
-  color: var(--pencil);
+  color: var(--control-muted);
   opacity: 0.55;
   cursor: not-allowed;
 }
 button.on {
-  color: #fff;
-  background: var(--graphite);
-  border-color: var(--graphite);
+  color: var(--control-on-fg);
+  background: var(--control-on-bg);
+  border-color: var(--control-on-bg);
 }
 button:hover:not(:disabled, .on) {
-  border-color: var(--pencil);
+  border-color: var(--control-line-hover);
 }
 button.on:disabled {
-  color: #fff;
+  color: var(--control-on-fg);
   opacity: 1;
   cursor: default;
 }
@@ -89,8 +110,32 @@ input[type="checkbox"] {
 }
 output {
   min-width: 6ch;
-  font-size: 12px;
+  font-family: var(--lettering);
+  font-size: 13px;
   font-weight: 500;
+}
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+kbd {
+  padding: 0 4px;
+  font-family: var(--lettering);
+  font-size: 11px;
+  line-height: 15px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.55;
+}
+button.danger {
+  color: var(--error);
+}
+button.danger:hover {
+  border-color: var(--error);
 }
 .dim {
   color: var(--pencil);
@@ -98,12 +143,41 @@ output {
   font-weight: 400;
 }
 
-/* Toolbar: each half sits over the view it controls. */
+/* Toolbar: the sheet's dark border strip; each half sits over the view it controls. */
 .toolbar {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background: var(--sheet);
-  border-bottom: 1px solid var(--hairline);
+  color: var(--strip-text);
+  background: var(--graphite);
+  --control-fg: var(--strip-text);
+  --control-bg: transparent;
+  --control-line: var(--strip-rule);
+  --control-line-hover: var(--strip-muted);
+  --control-muted: var(--strip-muted);
+  --control-on-fg: var(--graphite);
+  --control-on-bg: var(--strip-text);
+}
+.toolbar input {
+  accent-color: var(--strip-text);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: 6px;
+}
+.logo {
+  flex: none;
+  outline: 1px solid var(--strip-rule);
+}
+.history {
+  display: inline-flex;
+  gap: 4px;
+}
+.icon-btn {
+  justify-content: center;
+  width: 30px;
+  padding: 0;
 }
 /* Bars wrap onto a second line rather than clip when the window is narrow. */
 .bar {
@@ -117,22 +191,23 @@ output {
   white-space: nowrap;
 }
 .model-bar {
-  border-left: 1px solid var(--hairline);
+  border-left: 1px solid var(--strip-rule);
 }
 .bar .group {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--pencil);
-  font-size: 12px;
+  color: var(--strip-muted);
+  font-size: 13px;
 }
 .bar .end {
   margin-left: auto;
 }
 .wordmark {
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-family: var(--lettering);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 .check {
   cursor: pointer;
@@ -167,11 +242,17 @@ output {
   position: absolute;
   z-index: 1;
 }
+/* Lettered on the sheet like a drawing's title tab. */
 .view-label {
   top: 10px;
   left: 12px;
-  font-size: 12px;
+  padding: 1px 8px;
+  color: var(--strip-text);
+  background: var(--graphite);
+  font-family: var(--lettering);
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   pointer-events: none;
 }
 .view-btn {
@@ -203,6 +284,8 @@ output {
   display: flex;
   align-items: center;
   gap: 8px;
+  font-family: var(--lettering);
+  font-size: 15px;
   font-weight: 600;
 }
 .presets {
@@ -232,7 +315,7 @@ output {
 /* Panel: three columns under a graphite rule, like a title block. */
 .panel {
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) 1.5fr 1.3fr;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr);
   min-height: 0;
   background: var(--sheet);
   border-top: 1px solid var(--graphite);
@@ -250,8 +333,79 @@ output {
   align-items: baseline;
   gap: 8px;
   margin: 0 0 8px;
-  font-size: 13px;
+  font-family: var(--lettering);
+  font-size: 16px;
   font-weight: 600;
+}
+/* Controls on the left, the build-up detail beside them; the detail drops below when narrow. */
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 28px;
+}
+.controls {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+/* Build-up detail, drawn like a construction detail. */
+.detail {
+  flex: none;
+  margin: 0;
+}
+.detail figcaption {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.detail-name {
+  font-family: var(--lettering);
+  font-size: 16px;
+  font-weight: 600;
+}
+.detail .total {
+  margin-left: auto;
+  color: var(--pencil);
+  font-family: var(--lettering);
+  font-size: 13px;
+}
+/* Only the outer drawing may overflow; each layer band clips its hatching to itself. */
+.detail > svg {
+  display: block;
+  overflow: visible;
+}
+.detail .leader {
+  fill: none;
+  stroke: var(--graphite);
+  stroke-width: 0.75;
+}
+.detail .leader-dot {
+  fill: var(--graphite);
+}
+.detail .cut {
+  fill: none;
+  stroke: var(--graphite);
+  stroke-width: 1.5;
+}
+.detail text {
+  dominant-baseline: middle;
+  font-family: var(--body);
+  font-size: 12px;
+  fill: var(--graphite);
+}
+.detail .layer-mm {
+  text-anchor: end;
+  font-family: var(--lettering);
+  font-size: 13px;
+  font-weight: 500;
+}
+.detail .side {
+  dominant-baseline: auto;
+  font-family: var(--lettering);
+  font-size: 11px;
+  fill: var(--pencil);
 }
 .panel p {
   margin: 0 0 6px;
@@ -290,7 +444,7 @@ output {
 }
 .corner .label {
   min-width: 82px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -385,14 +539,14 @@ output {
 
 @media (max-width: 960px) {
   #app {
-    grid-template-rows: auto 1fr 220px;
+    grid-template-rows: auto 1fr 260px;
   }
   .toolbar,
   .views {
     grid-template-columns: 1fr;
   }
   .model-bar {
-    border-top: 1px solid var(--hairline);
+    border-top: 1px solid var(--strip-rule);
     border-left: 0;
   }
   .plan {

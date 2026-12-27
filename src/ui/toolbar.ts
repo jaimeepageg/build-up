@@ -11,19 +11,39 @@ export interface ToolbarActions {
   sectionThroughWall(): void;
   planCut(): void;
   resetSample(): void;
+  undo(): void;
+  redo(): void;
 }
+
+function icon(d: string): string {
+  return `<svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="${d}"/></svg>`;
+}
+const ICON_SELECT = icon('M4 2.5v10.5l3-3 2 4.5 1.8-.8-2-4.4h4.2z');
+const ICON_DRAW = icon('M2.5 13.5l1-3.5 7.5-7.5 2.5 2.5-7.5 7.5zM9.5 4l2.5 2.5');
+const ICON_UNDO = icon('M5.5 3.5l-3 3 3 3M2.5 6.5h7a4 4 0 010 8h-3');
+const ICON_REDO = icon('M10.5 3.5l3 3-3 3M13.5 6.5h-7a4 4 0 000 8h3');
+
+/** The mark: a wall cut through, its layers in their own colours. */
+const LOGO = `<svg class="logo" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <rect x="1" y="1" width="3" height="18" fill="#c8955a"/><rect x="4.5" y="1" width="1.5" height="18" fill="#3c6e9e"/>
+  <rect x="6.5" y="1" width="8" height="18" fill="#e6cf6e"/><rect x="15" y="1" width="1.5" height="18" fill="#c0392b"/>
+  <rect x="17" y="1" width="2" height="18" fill="#f2f2ee"/></svg>`;
 
 // Each bar sits over the view it changes: plan tools over the plan, layer controls over the model.
 const BARS = `
 <div class="bar plan-bar">
-  <strong class="wordmark">Build-up</strong>
-  <div class="group segmented" role="group" aria-label="Tool">
-    <button data-tool="select" class="seg on" aria-pressed="true" title="Select and move (V)">Select</button>
-    <button data-tool="draw" class="seg" aria-pressed="false" title="Draw walls (D). Esc finishes the run.">Draw</button>
+  <span class="brand">${LOGO}<strong class="wordmark">Build-up</strong></span>
+  <div class="segmented tools" role="group" aria-label="Tool">
+    <button data-tool="select" class="seg on" aria-pressed="true" title="Select and move">${ICON_SELECT}Select<kbd>V</kbd></button>
+    <button data-tool="draw" class="seg" aria-pressed="false" title="Draw walls. Esc finishes the run.">${ICON_DRAW}Draw<kbd>D</kbd></button>
+  </div>
+  <div class="history">
+    <button class="icon-btn" data-act="undo" aria-label="Undo" title="Undo (⌘Z or Ctrl+Z)" disabled>${ICON_UNDO}</button>
+    <button class="icon-btn" data-act="redo" aria-label="Redo" title="Redo (⇧⌘Z or Ctrl+Y)" disabled>${ICON_REDO}</button>
   </div>
   <label class="group">New walls <select data-k="buildUp"></select></label>
   <label class="group check"><input type="checkbox" data-k="grid" checked /> Snap to grid</label>
-  <button class="end" data-act="reset" title="Replace the current plan with the sample house">Load sample house…</button>
+  <button class="end ghost" data-act="reset" title="Replace the current plan with the sample house. Undo brings your plan back.">Load sample house</button>
 </div>
 <div class="bar model-bar">
   <label class="group">Peel outside <input type="range" data-k="extPeel" min="0" max="8" value="0" />
@@ -79,6 +99,11 @@ export class Toolbar {
     }
   }
 
+  setHistory(canUndo: boolean, canRedo: boolean): void {
+    this.el.querySelector<HTMLButtonElement>('[data-act="undo"]')!.disabled = !canUndo;
+    this.el.querySelector<HTMLButtonElement>('[data-act="redo"]')!.disabled = !canRedo;
+  }
+
   /** "Across selected wall" needs a wall to cut across. */
   setWallSelected(on: boolean): void {
     const b = this.card.querySelector<HTMLButtonElement>('[data-act="throughWall"]')!;
@@ -110,6 +135,10 @@ export class Toolbar {
       this.actions.planCut();
     } else if (b.dataset.act === 'reset') {
       this.actions.resetSample();
+    } else if (b.dataset.act === 'undo') {
+      this.actions.undo();
+    } else if (b.dataset.act === 'redo') {
+      this.actions.redo();
     }
   }
 
