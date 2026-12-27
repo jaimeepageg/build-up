@@ -188,6 +188,8 @@ test('clicking a node selects it without moving or merging it', () => {
   expect(events).toEqual([{kind: 'selection'}]);
 });
 
+// Each new wall's flip follows the one before it, so a drawn chain has its exterior on one side
+// throughout; otherwise every corner would get a sides-disagree error.
 test('drawing a chain keeps exterior sides consistent', () => {
   const plan = createPlan();
   const c = new PlanController(plan, () => {});
@@ -323,6 +325,7 @@ test('drawing snaps the next wall to 15° steps from the previous node', () => {
   ]);
 });
 
+// Delete is the only way to remove a wall; a click on a wall must select it for that.
 test('Delete removes the selected wall', () => {
   const plan = makePlan(
     [
@@ -336,6 +339,90 @@ test('Delete removes the selected wall', () => {
   c.pointerUp(v(2000, 0), 50);
   c.keyDown('Delete');
   expect(plan.walls.size).toBe(0);
+});
+
+// Deleting the wall a chain is drawing from must not leave the chain pointing at a node or wall
+// that no longer exists: the next click would throw.
+test('deleting a wall while a chain is open ends the chain', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [4000, 0],
+    ],
+    [[1, 2, 'tf140-larch']],
+  );
+  const c = new PlanController(plan, () => {});
+  click(c, 2000, 0);
+  c.tool = 'draw';
+  click(c, 4000, 0);
+  c.keyDown('Backspace');
+  expect(plan.walls.size).toBe(0);
+  expect(c.drawFrom).toBeNull();
+  expect(() => click(c, 1000, 3000)).not.toThrow();
+  expectWellFormed(plan);
+});
+
+// The same holds for a wall drag: releasing after the wall was deleted must not touch its nodes.
+test('deleting a wall mid-drag drops the drag', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [4000, 0],
+    ],
+    [[1, 2, 'tf140-larch']],
+  );
+  const c = new PlanController(plan, () => {});
+  c.pointerDown(v(2000, 0), 50);
+  c.pointerMove(v(2000, 300), 50);
+  c.keyDown('Delete');
+  expect(() => c.pointerMove(v(2000, 600), 50)).not.toThrow();
+  expect(() => c.pointerUp(v(2000, 600), 50)).not.toThrow();
+  expect(plan.nodes.size).toBe(0);
+});
+
+// A drawn wall whose angle-snapped end lands exactly on an existing node must end on that node,
+// not on a new node placed on top of it.
+test('a drawn wall ending exactly on a node joins it', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [3000, 0],
+      [6000, 0],
+    ],
+    [[2, 3, 'tf140-larch']],
+  );
+  const c = new PlanController(plan, () => {});
+  c.tool = 'draw';
+  click(c, 0, 0);
+  click(c, 2990, 120);
+  expect(plan.nodes.size).toBe(3);
+  expect(incidentWalls(plan, 2).length).toBe(2);
+});
+
+// The same for a node drag released beside a node by less than the hit tolerance: the grid puts it
+// on the node, and the drop must merge them.
+test('a dragged node gridded onto another node merges with it', () => {
+  // An open three-wall chain; dropping its free end (node 4) on node 1 closes it into a loop.
+  const plan = makePlan(
+    [
+      [0, 0],
+      [3000, 0],
+      [3000, 3000],
+      [0, 3000],
+    ],
+    [
+      [1, 2, 'tf140-larch'],
+      [2, 3, 'tf140-larch'],
+      [3, 4, 'tf140-larch'],
+    ],
+  );
+  const c = new PlanController(plan, () => {});
+  c.pointerDown(v(0, 3000), 10);
+  c.pointerMove(v(1000, 1000), 10);
+  c.pointerUp(v(20, 20), 10);
+  expect(plan.nodes.has(4)).toBe(false);
+  expect(incidentWalls(plan, 1).length).toBe(2);
+  expectWellFormed(plan);
 });
 
 // Backspace is the delete key on Mac keyboards; after deleting, the selection must not point at a

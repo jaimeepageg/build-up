@@ -150,6 +150,9 @@ export class PlanController {
     } else if (key === 'Delete' || key === 'Backspace') {
       const sel = this.selection;
       if (sel?.kind === 'wall' && this.plan.walls.has(sel.id)) {
+        // The chain or drag may refer to this wall or the nodes deleteWall removes with it.
+        this.endChain();
+        this.drag = null;
         deleteWall(this.plan, sel.id);
         this.selection = null;
         this.onChange({kind: 'topology'});

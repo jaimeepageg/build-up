@@ -94,6 +94,8 @@ test('hitTest on a wall reports the nearest wall and its parameter', () => {
   expect(hitTest(plan, v(1000, 40), 100)).toEqual({kind: 'wall', id: 2, t: 0.25});
 });
 
+// Snapping to a node joins walls and snapping to a span splits one, so those must win over the
+// grid, or a click near a node would leave a gap of a few millimetres instead of a junction.
 test('snap priority: node beats wall beats grid', () => {
   const plan = sampleHouse();
   expect(snapPoint(plan, v(30, -20), {grid: 50, tolMm: 100}).kind).toBe('node');
@@ -158,6 +160,8 @@ test('excluded nodes and walls are skipped by snapping', () => {
   expect(snapPoint(plan, v(2010, 30), opts)).toMatchObject({kind: 'grid', p: v(2000, 50)});
 });
 
+// While drawing, the angle snap applies however far the cursor is off the step, so a wall drawn
+// roughly horizontal comes out exactly horizontal.
 test('angle snap holds 15° steps from the draw origin', () => {
   const r = snapPoint(createPlan(), v(1000, 30), {grid: null, tolMm: 10, from: v(0, 0)});
   expect(r.kind).toBe('angle');
@@ -185,6 +189,26 @@ test('angle snap keeps the length, rounded to the grid along the ray', () => {
 test('angle snap on the axes gives exact coordinates', () => {
   const r = snapPoint(createPlan(), v(1020, 3010), {grid: 50, tolMm: 10, from: v(1000, 0)});
   expect(r).toEqual({kind: 'angle', p: v(1000, 3000)});
+});
+
+// A grid or angle point that lands exactly on a node or a wall must join it, not sit on top of it
+// as a separate node: two nodes in one place would look joined but not be a junction.
+test('a grid or angle point landing on a node or wall span snaps to it', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [3000, 0],
+      [6000, 0],
+      [0, 4000],
+    ],
+    [[1, 4, 'tf140-larch']],
+  );
+  const angle = snapPoint(plan, v(2990, 120), {grid: 50, tolMm: 50, from: v(-3000, 0)});
+  expect(angle).toMatchObject({kind: 'node', nodeId: 2, p: v(3000, 0)});
+  const grid = snapPoint(plan, v(5980, 20), {grid: 50, tolMm: 10});
+  expect(grid).toMatchObject({kind: 'node', nodeId: 3, p: v(6000, 0)});
+  const span = snapPoint(plan, v(20, 1010), {grid: 50, tolMm: 10});
+  expect(span).toMatchObject({kind: 'wall', wallId: 1, p: v(0, 1000)});
 });
 
 // Nodes and walls still beat the angle snap, so a chain can close onto an existing node.

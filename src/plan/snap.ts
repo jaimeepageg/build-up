@@ -1,6 +1,7 @@
 import {LEN_EPS} from '../geom2d/polygon';
 import {type Vec2, dist, v} from '../geom2d/vec';
 import type {NodeId, Plan, WallId} from '../model/types';
+import {MIN_WALL_LEN} from '../solver/frame';
 import {projectOnWall} from './hit';
 
 export interface SnapOpts {
@@ -25,8 +26,24 @@ const STEPS_PER_QUARTER = 90 / ANGLE_STEP_DEG;
 
 /** Snap p, in priority order: node, wall span, angle from `from`, grid, none. */
 export function snapPoint(plan: Plan, p: Vec2, opts: SnapOpts): SnapResult {
+  const target = nodeOrWall(plan, p, opts.tolMm, opts);
+  if (target) {
+    return target;
+  }
+  let q: SnapResult = {p, kind: 'none'};
+  if (opts.from && dist(p, opts.from) > LEN_EPS) {
+    q = {p: angleSnap(p, opts.from, opts.grid), kind: 'angle'};
+  } else if (opts.grid) {
+    q = {p: v(roundTo(p.x, opts.grid), roundTo(p.y, opts.grid)), kind: 'grid'};
+  }
+  // An angle or grid point can land on a node or span the cursor was not near; join it rather
+  // than leave two nodes in one place.
+  return nodeOrWall(plan, q.p, MIN_WALL_LEN, opts) ?? q;
+}
+
+function nodeOrWall(plan: Plan, p: Vec2, tol: number, opts: SnapOpts): SnapResult | null {
   let best: SnapResult | null = null;
-  let bestD = opts.tolMm;
+  let bestD = tol;
   for (const n of plan.nodes.values()) {
     const d = dist(p, n);
     if (d <= bestD && !opts.excludeNodes?.has(n.id)) {
@@ -47,16 +64,7 @@ export function snapPoint(plan: Plan, p: Vec2, opts: SnapOpts): SnapResult {
       bestD = pr.d;
     }
   }
-  if (best) {
-    return best;
-  }
-  if (opts.from && dist(p, opts.from) > LEN_EPS) {
-    return {p: angleSnap(p, opts.from, opts.grid), kind: 'angle'};
-  }
-  if (opts.grid) {
-    return {p: v(roundTo(p.x, opts.grid), roundTo(p.y, opts.grid)), kind: 'grid'};
-  }
-  return {p, kind: 'none'};
+  return best;
 }
 
 function angleSnap(p: Vec2, from: Vec2, grid: number | null): Vec2 {
