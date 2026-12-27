@@ -1,5 +1,7 @@
-import type {Vec2} from '../geom2d/vec';
-import {aabb, area, convexIntersection, segmentsIntersect} from '../geom2d/polygon';
+import {type Vec2, dot} from '../geom2d/vec';
+import {halfPlaneFacing} from '../geom2d/halfplane';
+import {lineThrough} from '../geom2d/line';
+import {aabb, area, convexIntersection, ensureCcw, segmentsIntersect} from '../geom2d/polygon';
 import type {Plan, WallId} from '../model/types';
 import type {WallFrame} from './frame';
 import type {Flag, Solution} from './types';
@@ -85,6 +87,9 @@ export function detectOverlaps(sol: Solution): Flag[] {
           if (covered(pieceP.wallId, pieceQ.wallId, out)) {
             continue;
           }
+          if (edgeSeparates(pieceP.poly, pieceQ.poly) || edgeSeparates(pieceQ.poly, pieceP.poly)) {
+            continue;
+          }
           const overlap = convexIntersection(pieceP.poly, pieceQ.poly);
           if (Math.abs(area(overlap)) <= OVERLAP_MM2) {
             continue;
@@ -109,4 +114,21 @@ export function detectOverlaps(sol: Solution): Flag[] {
     }
   }
   return out;
+}
+
+/**
+ * True when one edge of `b` has every vertex of `a` on or outside it, using the same half-plane
+ * convexIntersection would clip by. The pieces can then only touch, and whatever sliver rounding
+ * leaves in their intersection is many orders of magnitude below OVERLAP_MM2.
+ */
+function edgeSeparates(a: Vec2[], b: Vec2[]): boolean {
+  const bb = ensureCcw(b);
+  for (let i = 0; i < bb.length; i++) {
+    const l = lineThrough(bb[i], bb[(i + 1) % bb.length]);
+    const h = halfPlaneFacing(l, {x: -l.d.y, y: l.d.x});
+    if (a.every(p => dot(h.n, p) - h.c >= 0)) {
+      return true;
+    }
+  }
+  return false;
 }
