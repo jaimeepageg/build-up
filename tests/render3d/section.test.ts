@@ -257,6 +257,20 @@ test('a wall dragged through the plane fills its existing cap buffers', () => {
   }
 });
 
+// The app keeps one anchor for the section, so the plane does not jump when a drag moves the plan's
+// centre, and the plan's section line reads the very plane the 3D view cut.
+test('setSection cuts with the plane through the given anchor and exposes that plane', () => {
+  const plan = sampleHouse();
+  const sol = solveAll(plan);
+  const layers = new LayerMeshes(new THREE.Group());
+  const section = {offset: 0, azimuthDeg: 0, tiltDeg: 0};
+  const anchor = v(2000, 1000);
+  layers.setSection(plan, sol, view(section), anchor);
+  expect(layers.plane).toEqual(sectionPlane(section, anchor));
+  layers.setSection(plan, sol, view(null), anchor);
+  expect(layers.plane).toBeNull();
+});
+
 // Turning the section off must bring back the whole model: uncut bodies and no caps.
 test('turning the section off restores uncut bodies and hides every cap', () => {
   const plan = sampleHouse();

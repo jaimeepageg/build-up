@@ -76,6 +76,26 @@ test('hitTest prefers nodes over walls', () => {
   expect(hitTest(plan, v(2000, 2000), 100)).toBeNull();
 });
 
+// Walls are drawn at their full build-up thickness, so a click anywhere on a drawn layer must
+// select that wall, not only a click near its location line.
+test('hitTest with a solution selects the wall whose layer is under the point', () => {
+  const plan = sampleHouse();
+  const sol = solveAll(plan);
+  const south = [...plan.walls.values()].find(w => w.a === 1)!.id;
+  const piece = sol.walls.get(south)!.zones[7][0];
+  const c = v(
+    piece.reduce((s, p) => s + p.x, 0) / piece.length,
+    piece.reduce((s, p) => s + p.y, 0) / piece.length,
+  );
+  // The location line runs along the outer face, so the plasterboard on the inner face is too far
+  // from it for the line test alone.
+  expect(hitTest(plan, c, 50)).toBeNull();
+  expect(hitTest(plan, c, 50, sol)).toMatchObject({kind: 'wall', id: south});
+  // Nodes still win, and the empty floor still hits nothing.
+  expect(hitTest(plan, v(10, 5), 100, sol)?.kind).toBe('node');
+  expect(hitTest(plan, v(2000, 2000), 100, sol)).toBeNull();
+});
+
 // The wall hit reports where along the wall it landed (t from a to b), and picks the nearest wall
 // when two are within tolerance, so a click selects what is under the cursor.
 test('hitTest on a wall reports the nearest wall and its parameter', () => {

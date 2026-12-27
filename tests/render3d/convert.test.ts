@@ -1,4 +1,4 @@
-import {v, len} from '../../src/geom2d/vec';
+import {v, len, dist} from '../../src/geom2d/vec';
 import {wallFrame} from '../../src/solver/frame';
 import {
   toThree,
@@ -6,6 +6,7 @@ import {
   explodeOffset,
   sectionPlane,
   planCentre,
+  planeTrace,
 } from '../../src/render3d/convert';
 import {sampleHouse} from '../../src/model/sample';
 import {rect} from '../helpers/plans';
@@ -42,4 +43,24 @@ test('toThree maps plan Z-up to Three Y-up, in metres', () => {
 
 test("planCentre is the middle of the nodes' bounding box", () => {
   expect(planCentre(sampleHouse())).toEqual(v(5000, 3200));
+});
+
+// The plan view draws where the section cuts the plan. The line must lie on the plane the 3D view
+// cut, or it would show a cut somewhere the model isn't cut; a horizontal plan cut has no line.
+test('planeTrace lies on the section plane at the given height, centred on the anchor', () => {
+  const centre = v(5000, 3500);
+  const plane = sectionPlane({offset: 400, azimuthDeg: 35, tiltDeg: 30}, centre);
+  const trace = planeTrace(plane, 1350, centre, 8000);
+  expect(trace).not.toBeNull();
+  const [p, q] = trace!;
+  for (const r of [p, q]) {
+    expect(plane.n.x * r.x + plane.n.y * r.y + plane.n.z * 1350 - plane.d).toBeCloseTo(0, 6);
+  }
+  expect(dist(p, q)).toBeCloseTo(16000);
+  // Its middle is the point of the trace nearest the anchor, so the line is centred on the plan.
+  const mid = v((p.x + q.x) / 2, (p.y + q.y) / 2);
+  const dir = v(q.x - p.x, q.y - p.y);
+  expect((centre.x - mid.x) * dir.x + (centre.y - mid.y) * dir.y).toBeCloseTo(0, 3);
+  const planCut = sectionPlane({offset: 1200, azimuthDeg: 0, tiltDeg: 90}, centre);
+  expect(planeTrace(planCut, 1350, centre, 8000)).toBeNull();
 });

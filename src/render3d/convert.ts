@@ -57,3 +57,28 @@ export function sectionPlane(s: SectionParams, centre: Vec2): Plane {
   const n = norm3({x: Math.cos(az) * Math.cos(t), y: Math.sin(az) * Math.cos(t), z: Math.sin(t)});
   return {n, d: n.x * centre.x + n.y * centre.y + s.offset};
 }
+
+/**
+ * Where the plane crosses the horizontal plane at height z, as a plan line of length 2 · halfLen
+ * centred on the point nearest the anchor. Null for a horizontal plane, which has no such line.
+ */
+export function planeTrace(
+  plane: Plane,
+  z: number,
+  anchor: Vec2,
+  halfLen: number,
+): [Vec2, Vec2] | null {
+  const nn = plane.n.x * plane.n.x + plane.n.y * plane.n.y;
+  if (nn < 1e-12) {
+    return null;
+  }
+  // In plan the trace is n.x·x + n.y·y = d − n.z·z; step from the anchor along (n.x, n.y) onto it.
+  const k = (plane.d - plane.n.z * z - plane.n.x * anchor.x - plane.n.y * anchor.y) / nn;
+  const mid = {x: anchor.x + k * plane.n.x, y: anchor.y + k * plane.n.y};
+  const len = Math.sqrt(nn);
+  const dir = {x: -plane.n.y / len, y: plane.n.x / len};
+  return [
+    {x: mid.x - dir.x * halfLen, y: mid.y - dir.y * halfLen},
+    {x: mid.x + dir.x * halfLen, y: mid.y + dir.y * halfLen},
+  ];
+}

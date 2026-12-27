@@ -11,6 +11,7 @@ import {
 import {incidentWalls, nodePos, otherNode} from '../model/plan';
 import type {NodeId, Plan, WallId} from '../model/types';
 import {MIN_WALL_LEN} from '../solver/frame';
+import type {Solution} from '../solver/types';
 import {hitTest} from './hit';
 import {type SnapOpts, type SnapResult, snapPoint} from './snap';
 
@@ -38,6 +39,8 @@ export class PlanController {
   drawFrom: NodeId | null = null;
   gridOn = true;
   currentBuildUp = 'tf140-larch';
+  /** The latest solution, set by the app, so that clicks on a wall's drawn layers hit it. */
+  solution: Solution | null = null;
 
   private toolValue: 'select' | 'draw' = 'select';
   /** The wall the next drawn wall continues from, for flipToMatch. */
@@ -66,6 +69,7 @@ export class PlanController {
 
   setPlan(plan: Plan): void {
     this.plan = plan;
+    this.solution = null;
     this.selection = null;
     this.hover = null;
     this.drawFrom = null;
@@ -78,7 +82,7 @@ export class PlanController {
       return;
     }
     this.selectionAtPress = this.selection;
-    const hit = hitTest(this.plan, p, tolMm);
+    const hit = hitTest(this.plan, p, tolMm, this.solution ?? undefined);
     if (!hit) {
       this.selection = null;
       return;
@@ -100,7 +104,7 @@ export class PlanController {
     }
     const d = this.drag;
     if (!d) {
-      const hit = hitTest(this.plan, p, tolMm);
+      const hit = hitTest(this.plan, p, tolMm, this.solution ?? undefined);
       this.hover = hit ? this.snapForHit(hit, p) : null;
       return;
     }

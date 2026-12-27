@@ -166,6 +166,21 @@ test('a dragged node ignores its own walls when snapping', () => {
 });
 
 // A click is not a drag: selecting a node that is off the grid, or next to another node, must not
+// The app hands the controller each new solution, so a click on any drawn layer of a wall selects
+// it, not only a click near the location line.
+test("with a solution set, clicking a wall's plasterboard selects that wall", () => {
+  const plan = sampleHouse();
+  const c = new PlanController(plan, () => {});
+  c.solution = solveAll(plan);
+  const south = [...plan.walls.values()].find(w => w.a === 1)!.id;
+  // The plasterboard, on the inner face, is far from the location line along the outer face.
+  const piece = c.solution.walls.get(south)!.zones[7][0];
+  const x = piece.reduce((s, p) => s + p.x, 0) / piece.length;
+  const y = piece.reduce((s, p) => s + p.y, 0) / piece.length;
+  click(c, x, y, 50);
+  expect(c.selection).toEqual({kind: 'wall', id: south});
+});
+
 // move or merge it. Only the selection changes.
 test('clicking a node selects it without moving or merging it', () => {
   const plan = makePlan(
