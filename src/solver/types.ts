@@ -49,7 +49,7 @@ export interface Solution {
 }
 
 export interface SolveOptions {
-  /** Default 'butt'. 'mitre' exists so tests can compare against a pure zone mitre (invariant 3). */
+  /** Default 'butt'. 'mitre' lets tests check that a butt fills the same region as a mitre. */
   structureJoint?: 'butt' | 'mitre';
 }
 

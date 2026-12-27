@@ -18,41 +18,44 @@ export function solveJunction(
   opts: SolveOptions,
 ): NodeJunction {
   const node = nodePos(plan, nodeId);
-  const fs = incidentWalls(plan, nodeId)
+  const nodeFrames = incidentWalls(plan, nodeId)
     .map(w => frames.get(w.id))
     .filter((f): f is WallFrame => !!f);
-  const j: NodeJunction = {nodeId, cuts: new Map(), flags: []};
-  if (fs.length === 1) {
-    j.cuts.set(fs[0].wall.id, uniformCuts([[freeEndCut(node, outgoing(fs[0], nodeId))]]));
-  } else if (fs.length === 2) {
-    joinTwo(plan, j, fs[0], fs[1], node, nodeId, opts);
-  } else if (fs.length > 2) {
-    const [t1, t2] = chooseThroughPair(fs, nodeId);
-    joinTwo(plan, j, t1, t2, node, nodeId, opts);
-    for (const st of fs) {
-      if (st === t1 || st === t2) {
+  const junction: NodeJunction = {nodeId, cuts: new Map(), flags: []};
+  if (nodeFrames.length === 1) {
+    junction.cuts.set(
+      nodeFrames[0].wall.id,
+      uniformCuts([[freeEndCut(node, outgoing(nodeFrames[0], nodeId))]]),
+    );
+  } else if (nodeFrames.length === 2) {
+    joinTwo(plan, junction, nodeFrames[0], nodeFrames[1], node, nodeId, opts);
+  } else if (nodeFrames.length > 2) {
+    const [t1, t2] = chooseThroughPair(nodeFrames, nodeId);
+    joinTwo(plan, junction, t1, t2, node, nodeId, opts);
+    for (const stem of nodeFrames) {
+      if (stem === t1 || stem === t2) {
         continue;
       }
-      j.cuts.set(st.wall.id, uniformCuts(stemCut(t1, t2, st, node, nodeId)));
+      junction.cuts.set(stem.wall.id, uniformCuts(stemCut(t1, t2, stem, node, nodeId)));
     }
-    if (fs.length > 3) {
-      j.flags.push({
+    if (nodeFrames.length > 3) {
+      junction.flags.push({
         kind: 'degree-4',
         severity: 'error',
         at: node,
         nodeId,
-        wallIds: fs.map(f => f.wall.id),
+        wallIds: nodeFrames.map(f => f.wall.id),
         message: 'four or more walls meet here; overlaps between them are not solved',
       });
     }
   }
-  return j;
+  return junction;
 }
 
 /** Apply the degree-2 rule to two walls at a node (with mirroring and primary), or cap and flag them. */
 function joinTwo(
   plan: Plan,
-  j: NodeJunction,
+  junction: NodeJunction,
   frameA: WallFrame,
   frameB: WallFrame,
   node: Vec2,
@@ -61,9 +64,9 @@ function joinTwo(
 ) {
   const ends = orientPair(frameA, frameB, nodeId);
   if (!ends) {
-    j.cuts.set(frameA.wall.id, uniformCuts([[freeEndCut(node, outgoing(frameA, nodeId))]]));
-    j.cuts.set(frameB.wall.id, uniformCuts([[freeEndCut(node, outgoing(frameB, nodeId))]]));
-    j.flags.push({
+    junction.cuts.set(frameA.wall.id, uniformCuts([[freeEndCut(node, outgoing(frameA, nodeId))]]));
+    junction.cuts.set(frameB.wall.id, uniformCuts([[freeEndCut(node, outgoing(frameB, nodeId))]]));
+    junction.flags.push({
       kind: 'sides-disagree',
       severity: 'error',
       at: node,
@@ -73,17 +76,17 @@ function joinTwo(
     });
     return;
   }
-  j.primary = choosePrimary(plan, nodeId, frameA, frameB);
-  const r = joinPair(ends[0], ends[1], node, opts, j.primary);
-  j.cuts.set(frameA.wall.id, r.a);
-  j.cuts.set(frameB.wall.id, r.b);
-  j.flags.push(...r.flags.map(f => ({...f, nodeId})));
+  junction.primary = choosePrimary(plan, nodeId, frameA, frameB);
+  const joined = joinPair(ends[0], ends[1], node, opts, junction.primary);
+  junction.cuts.set(frameA.wall.id, joined.a);
+  junction.cuts.set(frameB.wall.id, joined.b);
+  junction.flags.push(...joined.flags.map(f => ({...f, nodeId})));
 }
 
 const TIE_DEG = 0.5;
 
 /**
- * The pair of walls that runs through at a node of degree 3+ (spec §6.5): the envelope wins when
+ * The pair of walls that runs through at a node of degree 3+: the envelope wins when
  * exactly two walls are external (degree 3 only); otherwise the pair closest to collinear, with
  * near-ties broken by the lowest sum of wall ids.
  */
@@ -94,22 +97,22 @@ export function chooseThroughPair(fs: WallFrame[], nodeId: NodeId): [WallFrame, 
       return [ext[0], ext[1]];
     }
   }
-  const pairs: Array<{p: [WallFrame, WallFrame]; dev: number; ids: number}> = [];
+  const pairs: Array<{walls: [WallFrame, WallFrame]; deviation: number; idSum: number}> = [];
   for (let i = 0; i < fs.length; i++) {
     for (let k = i + 1; k < fs.length; k++) {
-      const c = Math.max(-1, Math.min(1, dot(outgoing(fs[i], nodeId), outgoing(fs[k], nodeId))));
+      const cos = Math.max(-1, Math.min(1, dot(outgoing(fs[i], nodeId), outgoing(fs[k], nodeId))));
       pairs.push({
-        p: [fs[i], fs[k]],
-        dev: 180 - (Math.acos(c) * 180) / Math.PI,
-        ids: fs[i].wall.id + fs[k].wall.id,
+        walls: [fs[i], fs[k]],
+        deviation: 180 - (Math.acos(cos) * 180) / Math.PI,
+        idSum: fs[i].wall.id + fs[k].wall.id,
       });
     }
   }
-  const best = Math.min(...pairs.map(p => p.dev));
+  const best = Math.min(...pairs.map(p => p.deviation));
   const near = pairs
-    .filter(p => p.dev <= best + TIE_DEG)
-    .sort((a, b) => a.ids - b.ids || a.dev - b.dev);
-  return near[0].p;
+    .filter(p => p.deviation <= best + TIE_DEG)
+    .sort((a, b) => a.idSum - b.idSum || a.deviation - b.deviation);
+  return near[0].walls;
 }
 
 /**
@@ -124,16 +127,16 @@ export function stemCut(
   node: Vec2,
   nodeId: NodeId,
 ): Cut {
-  const us = outgoing(stem, nodeId);
+  const uStem = outgoing(stem, nodeId);
   const ang = (d: Vec2) => Math.atan2(d.y, d.x);
   const mod = (x: number) => ((x % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-  const a1 = ang(outgoing(t1, nodeId));
-  const d12 = mod(ang(outgoing(t2, nodeId)) - a1);
-  const d1s = mod(ang(us) - a1);
+  const t1Angle = ang(outgoing(t1, nodeId));
+  const t2FromT1 = mod(ang(outgoing(t2, nodeId)) - t1Angle);
+  const stemFromT1 = mod(ang(uStem) - t1Angle);
   // The stem sits in the angular sector between t1 and t2. Deciding each wall's side from that
   // sector (not from the stem's direction) stays correct when the stem is collinear with one of them.
-  const sectorIsCcwFromT1 = d1s < d12;
-  const stemSide = sectorIsCcwFromT1 ? d12 : 2 * Math.PI - d12;
+  const sectorIsCcwFromT1 = stemFromT1 < t2FromT1;
+  const sectorAngle = sectorIsCcwFromT1 ? t2FromT1 : 2 * Math.PI - t2FromT1;
   const faceHalf = (t: WallFrame, sectorLeft: boolean): HalfPlane => {
     const ut = outgoing(t, nodeId);
     const onExterior = sectorLeft !== extRightOfOutgoing(t.wall, nodeId);
@@ -142,10 +145,11 @@ export function stemCut(
   };
   const h1 = faceHalf(t1, sectorIsCcwFromT1);
   const h2 = faceHalf(t2, !sectorIsCcwFromT1);
-  const back = freeEndCut(node, us);
-  if (stemSide <= Math.PI + 1e-9) {
+  const back = freeEndCut(node, uStem);
+  if (sectorAngle <= Math.PI + 1e-9) {
     return [[h1, h2, back]];
   }
+  // complement(h1) keeps the two regions disjoint, so the stem's pieces don't overlap each other.
   return [
     [h1, back],
     [h2, complement(h1), back],
@@ -185,9 +189,9 @@ export function choosePrimary(
   frameA: WallFrame,
   frameB: WallFrame,
 ): WallId {
-  const o = plan.primaryOverride.get(nodeId);
-  if (o === frameA.wall.id || o === frameB.wall.id) {
-    return o;
+  const override = plan.primaryOverride.get(nodeId);
+  if (override === frameA.wall.id || override === frameB.wall.id) {
+    return override;
   }
   const ta = zoneThicknesses(frameA.buildUp)[STRUCTURE_ZONE];
   const tb = zoneThicknesses(frameB.buildUp)[STRUCTURE_ZONE];

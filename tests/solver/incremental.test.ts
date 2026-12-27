@@ -12,7 +12,7 @@ function canon(s: Solution) {
   return JSON.stringify([[...s.walls].sort((a, b) => a[0] - b[0]), s.flags]);
 }
 
-// The real guarantee that the dirty set is big enough (spec §6.9): a drag must look exactly like
+// The real guarantee that the dirty set is big enough: a drag must look exactly like
 // a full rebuild, or stale layers would be left behind on screen.
 test('fuzz: incremental after every move equals a full rebuild', () => {
   for (const seed of [7, 1]) {

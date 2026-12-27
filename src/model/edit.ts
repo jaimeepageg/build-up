@@ -18,7 +18,7 @@ export function addWall(plan: Plan, a: NodeId, b: NodeId, buildUp: string, flip:
   if (!plan.nodes.has(a) || !plan.nodes.has(b)) {
     throw new Error('unknown node');
   }
-  getBuildUp(buildUp);
+  getBuildUp(buildUp); // throws on an unknown build-up id
   const id = newId(plan);
   plan.walls.set(id, {id, a, b, buildUp, flip});
   return id;
@@ -126,7 +126,7 @@ export function mergeNodes(plan: Plan, keep: NodeId, drop: NodeId): void {
 }
 
 export function setBuildUp(plan: Plan, wallId: WallId, id: string): void {
-  getBuildUp(id);
+  getBuildUp(id); // throws on an unknown build-up id
   mustWall(plan, wallId).buildUp = id;
 }
 

@@ -82,6 +82,7 @@ test('sample house loop runs counter-clockwise so flip=false puts the exterior o
 
 function fakeStorage(init: Record<string, string> = {}) {
   const store = new Map(Object.entries(init));
+  // Only the two methods loadPlan and savePlan call are implemented.
   return {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, val: string) => void store.set(k, val),

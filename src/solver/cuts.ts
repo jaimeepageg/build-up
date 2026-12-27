@@ -26,7 +26,7 @@ export function mitreCut(pOut: Vec2, pIn: Vec2, uSelf: Vec2): HalfPlane {
 }
 
 /**
- * Butt joint in zone z (spec §6.5). The primary runs through to whichever of the secondary's zone
+ * Butt joint in zone z. The primary runs through to whichever of the secondary's zone
  * faces lies FARTHER along the primary's direction towards the node; the secondary stops at
  * whichever of the primary's faces lies NEARER along its own direction towards the node.
  * Together they fill exactly the region a mitre would.

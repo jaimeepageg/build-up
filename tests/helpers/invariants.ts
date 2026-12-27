@@ -21,7 +21,7 @@ export function allPieces(sol: Solution): PieceRef[] {
   return out;
 }
 
-/** Invariant 1: every outline is convex with positive area. */
+/** Every outline is convex with positive area. */
 export function assertConvex(sol: Solution): void {
   for (const p of allPieces(sol)) {
     if (!isConvex(p.poly) || area(p.poly) < AREA_EPS) {
@@ -57,7 +57,7 @@ export function overlappingPairs(sol: Solution): Array<[string, string, number]>
   return out;
 }
 
-/** Invariant 2: any overlap must be covered by a flag naming both walls. */
+/** Any overlap must be covered by an error flag naming both walls. */
 export function assertNoUnflaggedOverlap(sol: Solution): void {
   for (const [a, b] of overlappingPairs(sol)) {
     const wa = Number(a.slice(1, a.indexOf('z')));

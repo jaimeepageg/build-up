@@ -4,7 +4,7 @@ import {clipByPlane} from '../../src/geom3d/clip';
 import {toTriangles} from '../../src/geom3d/triangulate';
 import {polyArea3, faceNormal} from '../helpers/geom3';
 
-// clipByPlane is the one 3D operation the section plane (and later eaves) depends on.
+// clipByPlane is the one 3D operation the section plane depends on.
 const cube = prism([v(0, 0), v(1000, 0), v(1000, 1000), v(0, 1000)], 0, 1000);
 
 test('prism volume', () => expect(volume(cube)).toBeCloseTo(1e9, 0));

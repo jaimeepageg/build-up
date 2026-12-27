@@ -42,6 +42,7 @@ export function solveWalls(
   };
   const nodes = new Set<number>();
   for (const id of walls) {
+    // Callers pass ids of walls in the plan: all of them, or dirtyWalls.
     const w = plan.walls.get(id)!;
     nodes.add(w.a);
     nodes.add(w.b);
@@ -54,11 +55,11 @@ export function solveWalls(
     if (!chain.walls.some(id => walls.has(id))) {
       continue;
     }
-    const r = resolveChain(plan, chain, frames, sol.junctions, opts);
-    for (const [id, zones] of r.pieces) {
+    const resolved = resolveChain(plan, chain, frames, sol.junctions, opts);
+    for (const [id, zones] of resolved.pieces) {
       sol.walls.set(id, {wallId: id, zones});
     }
-    sol.chainFlags.set(Math.min(...chain.walls), r.flags);
+    sol.chainFlags.set(Math.min(...chain.walls), resolved.flags);
   }
   // Drop anything that no longer exists (after topology edits callers use solveAll, but stay safe).
   for (const id of [...sol.walls.keys()]) {
@@ -81,6 +82,7 @@ export function solveWalls(
     flags.push(...fs);
   }
   flags.push(...detectCrossings(plan, frames));
+  // detectOverlaps reads sol.flags to skip wall pairs that already have an error flag.
   sol.flags = flags;
   sol.flags = sortFlags([...flags, ...detectOverlaps(sol)]);
   return sol;

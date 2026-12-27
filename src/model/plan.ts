@@ -57,6 +57,7 @@ function isNum(x: unknown): x is number {
   return typeof x === 'number' && Number.isFinite(x);
 }
 function isId(x: unknown): x is number {
+  // Number.isInteger only returns true for numbers, but it is not a type guard.
   return Number.isInteger(x) && (x as number) > 0;
 }
 
@@ -76,6 +77,8 @@ export function deserializePlan(s: string): Plan {
   }
   const plan = createPlan(raw.wallHeight);
   plan.nextId = raw.nextId;
+  // raw is unchecked JSON. The casts below only name the expected shape; each field is checked
+  // before it is copied.
   for (const n of raw.nodes as Node[]) {
     if (!isId(n?.id) || !isNum(n.x) || !isNum(n.y) || n.id >= plan.nextId) {
       throw new Error('invalid node');
@@ -89,7 +92,7 @@ export function deserializePlan(s: string): Plan {
     if (!plan.nodes.has(w.a) || !plan.nodes.has(w.b) || w.a === w.b) {
       throw new Error('wall references a missing node');
     }
-    getBuildUp(w.buildUp);
+    getBuildUp(w.buildUp); // throws on an unknown build-up id
     plan.walls.set(w.id, {id: w.id, a: w.a, b: w.b, buildUp: w.buildUp, flip: w.flip});
   }
   for (const pair of raw.primaryOverride as Array<[NodeId, WallId]>) {
