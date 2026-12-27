@@ -6,7 +6,7 @@ It is written in TypeScript with no geometry, CSG or triangulation library. thre
 
 ## Current state
 
-The geometry core and a 3D view are built. There is no plan view, editing UI or section plane yet. `npm run dev` opens a view-only 3D preview of the plan saved in the browser, or of the built-in sample house if none is saved. Drag to orbit and scroll to zoom. Until a toolbar exists, the preview reads these URL parameters:
+The geometry core, a 3D view, and the plan view's drawing and editing logic are built. The plan view isn't wired into the app yet, and there is no section plane. `npm run dev` opens a view-only 3D preview of the plan saved in the browser, or of the built-in sample house if none is saved. Drag to orbit and scroll to zoom. Until a toolbar exists, the preview reads these URL parameters:
 
 | Parameter | Effect |
 |---|---|
@@ -73,6 +73,20 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 
 - One mesh per wall per zone. Meshes and their buffers are reused between rebuilds and hidden rather than destroyed when a layer vanishes, so dragging allocates nothing and doesn't flicker.
 - Peel from either side, explode, and hiding layers by material are view settings that don't rebuild geometry.
+
+### `src/plan`: the plan view and editing
+
+Not yet connected to the page; the app shell will call these.
+
+- **`PlanView`:** zoom and pan, and conversion between screen pixels (Y down) and plan millimetres (Y up).
+- **Hit-testing:** finds the node or wall under a point. Nodes win, and walls are hit on their location line.
+- **Snapping:** tries, in order, an existing node, a point along a wall, a 15° angle from the drawing start (with the length rounded to the grid), the grid, then nothing.
+- **`drawPlan`:** draws the plan on a canvas: layer pieces in their material colours, centre lines, nodes, the selection, flag markers, the drawing preview and the section line.
+- **`PlanController`:** turns pointer and key input, in plan millimetres, into edit operations. It has no DOM code.
+  - Select: drag a node or a wall. Dropping a node on another node merges them; dropping it on a wall splits the wall and joins it.
+  - Draw: each click adds a wall from the previous point, with its exterior side matched to the wall before. Escape ends the chain.
+  - Delete or Backspace removes the selected wall.
+  - Every drag reports the nodes it moved, so the incremental rebuild can run; changes to the plan's structure are reported separately.
 
 ## Known limitations
 
