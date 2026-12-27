@@ -1,2 +1,24 @@
-// Placeholder entry point; the app shell arrives in Task 15.
-document.getElementById('app')!.textContent = 'Build-up';
+// Temporary 3D preview of the sample house (Task 11). The full app shell replaces this in Task 15.
+import { loadPlan } from './model/plan';
+import { solveAll } from './solver/solve';
+import { createScene } from './render3d/scene';
+import { LayerMeshes } from './render3d/layers';
+import { planCentre } from './render3d/convert';
+
+const app = document.getElementById('app')!;
+app.style.cssText = 'position:fixed;inset:0';
+const ctx = createScene(app);
+const plan = loadPlan();
+const layers = new LayerMeshes(ctx.root);
+// Until the toolbar exists, peel and explode can be tried via ?explode=80&extPeel=1&intPeel=0.
+const q = new URLSearchParams(location.search);
+const num = (k: string) => Number(q.get(k) ?? 0) || 0;
+layers.update(plan, solveAll(plan), 'all', {
+  extPeel: num('extPeel'), intPeel: num('intPeel'), explode: num('explode'), hiddenMaterials: new Set(), section: null,
+});
+ctx.focus(planCentre(plan), 14000);
+const loop = () => {
+  ctx.render();
+  requestAnimationFrame(loop);
+};
+loop();
