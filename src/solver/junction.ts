@@ -83,7 +83,7 @@ function joinTwo(
 const TIE_DEG = 0.5;
 
 /**
- * The pair of walls that runs through at a node of degree 3+ (spec §6.5): the envelope wins when
+ * The pair of walls that runs through at a node of degree 3+: the envelope wins when
  * exactly two walls are external (degree 3 only); otherwise the pair closest to collinear, with
  * near-ties broken by the lowest sum of wall ids.
  */
@@ -146,6 +146,7 @@ export function stemCut(
   if (stemSide <= Math.PI + 1e-9) {
     return [[h1, h2, back]];
   }
+  // complement(h1) keeps the two regions disjoint, so the stem's pieces don't overlap each other.
   return [
     [h1, back],
     [h2, complement(h1), back],

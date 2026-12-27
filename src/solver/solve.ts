@@ -42,6 +42,7 @@ export function solveWalls(
   };
   const nodes = new Set<number>();
   for (const id of walls) {
+    // Callers pass ids of walls in the plan: all of them, or dirtyWalls.
     const w = plan.walls.get(id)!;
     nodes.add(w.a);
     nodes.add(w.b);
@@ -81,6 +82,7 @@ export function solveWalls(
     flags.push(...fs);
   }
   flags.push(...detectCrossings(plan, frames));
+  // detectOverlaps reads sol.flags to skip wall pairs that already have an error flag.
   sol.flags = flags;
   sol.flags = sortFlags([...flags, ...detectOverlaps(sol)]);
   return sol;

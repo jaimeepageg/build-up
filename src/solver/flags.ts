@@ -41,7 +41,7 @@ export function detectCrossings(plan: Plan, frames: Map<WallId, WallFrame | null
 const OVERLAP_MM2 = 1;
 
 /**
- * The safety net for fail-loud (spec §4): every overlap between any two pieces gets an error flag,
+ * The fail-loud safety net: every overlap between any two pieces gets an error flag,
  * unless an existing error flag already names both walls.
  */
 export function detectOverlaps(sol: Solution): Flag[] {
@@ -53,6 +53,7 @@ export function detectOverlaps(sol: Solution): Flag[] {
       }
     }
   }
+  // `extra` takes the overlap flags raised so far, so each pair of walls is flagged only once.
   const covered = (a: WallId, b: WallId, extra: Flag[]) =>
     [...sol.flags, ...extra].some(
       f => f.severity === 'error' && f.wallIds.includes(a) && f.wallIds.includes(b),

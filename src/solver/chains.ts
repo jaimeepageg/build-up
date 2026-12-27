@@ -31,6 +31,7 @@ export interface Chain {
 
 export function findChains(plan: Plan): Chain[] {
   const deg = (n: NodeId) => incidentWalls(plan, n).length;
+  // Only called at degree-2 nodes, so the other wall exists.
   const across = (n: NodeId, from: WallId) => incidentWalls(plan, n).find(w => w.id !== from)!;
   const visited = new Set<WallId>();
   const chains: Chain[] = [];
@@ -93,7 +94,7 @@ export function findChains(plan: Plan): Chain[] {
 }
 
 /**
- * Pieces for every wall of a chain, collapsing short walls zone by zone (spec §6.5): a wall whose
+ * Pieces for every wall of a chain, collapsing short walls zone by zone: a wall whose
  * zone piece is empty, or whose alive neighbours overlap across it, is removed from that zone and
  * its neighbours are joined to each other directly. Open-chain end walls keep their real junctions.
  */
@@ -113,6 +114,9 @@ export function resolveChain(
   const before = (i: number) => chain.nodes[i];
   const after = (i: number) => chain.nodes[chain.closed ? (i + 1) % n : i + 1];
   const adjacent = (i: number, j: number) => (chain.closed ? (i + 1) % n === j : i + 1 === j);
+  // An open chain's end wall runs into a junction outside the chain (a free end, or three or more
+  // walls). Nothing in the chain can be joined across to that junction in its place, so removing
+  // the wall would leave a gap. Overlaps it causes are left for the global overlap flag.
   const removable = (i: number) => chain.closed || (i !== 0 && i !== n - 1);
   const virtualCache = new Map<string, {ci: ZoneCuts; cj: ZoneCuts}>();
 
@@ -130,6 +134,8 @@ export function resolveChain(
     return v;
   };
 
+  // Walls shorter than MIN_WALL_LEN have no frame and are never alive, so fr[i]! is safe for any i
+  // taken from alive.
   const thick = (i: number, z: number) => zoneThicknesses(fr[i]!.buildUp)[z] > 0;
   const depth = (i: number) => zoneThicknesses(fr[i]!.buildUp).reduce((a, b) => a + b, 0);
   const alive: number[][] = Array.from({length: ZONE_COUNT}, () =>
@@ -147,6 +153,8 @@ export function resolveChain(
       const hasNext = chain.closed ? m > 1 : p < m - 1;
       const prev = al[(p - 1 + m) % m];
       const next = al[(p + 1) % m];
+      // An alive neighbour that isn't adjacent means the walls between have collapsed in this zone,
+      // so the two are joined directly across the gap.
       const startCut =
         !hasPrev || adjacent(prev, i) ? realCut(i, before(i), z) : virtual(prev, i).cj[z];
       const endCut =
@@ -168,7 +176,7 @@ export function resolveChain(
     removable(i) && alive[z].includes(i) && !(chain.closed && alive[z].length <= 2);
   const shorter = (a: number, b: number) =>
     fr[a]!.len - fr[b]!.len || chain.walls[a] - chain.walls[b];
-  /** Walls strictly between i and j along the chain (the shorter way round for a closed chain). */
+  // Walls strictly between i and j along the chain (the shorter way round for a closed chain).
   const between = (i: number, j: number): number[] => {
     const fwd: number[] = [];
     for (let k = (i + 1) % n; k !== j; k = (k + 1) % n) {
@@ -187,11 +195,12 @@ export function resolveChain(
     return fwd.length <= back.length ? fwd : back;
   };
 
-  /** Next (wall index, zone) to collapse, or null when the chain is clean. */
+  // Next (wall index, zone) to collapse, or null when the chain is clean.
   const findCandidate = (): [number, number] | null => {
     // 1. A layer squeezed to nothing.
     const empties: Array<[number, number]> = [];
     for (let z = 0; z < ZONE_COUNT; z++) {
+      // current[z] has an entry for every alive wall.
       for (const i of alive[z]) {
         if (canRemove(i, z) && thick(i, z) && current[z].get(i)!.length === 0) {
           empties.push([i, z]);
@@ -202,8 +211,8 @@ export function resolveChain(
       return empties.sort((a, b) => shorter(a[0], b[0]) || a[1] - b[1])[0];
     }
     // 2. Overlapping layers of nearby walls: the short wall between (or the shorter of two adjacent
-    //    walls) gives up that layer. Only walls shorter than twice their neighbours' combined depth
-    //    can be swallowed; anything else is left for the global overlap flag.
+    //    walls) gives up that layer. Only walls shorter than twice the combined depth of the two
+    //    overlapping walls can be swallowed; anything else is left for the global overlap flag.
     const ps: Array<{i: number; z: number; poly: Vec2[]}> = [];
     for (let z = 0; z < ZONE_COUNT; z++) {
       for (const [i, polys] of current[z]) {
@@ -256,6 +265,7 @@ export function resolveChain(
     if (!c) {
       break;
     }
+    // Each step removes one wall from one zone, so this cap only guards against looping forever.
     if (iter >= n * ZONE_COUNT) {
       unresolved = true;
       break;
@@ -274,6 +284,7 @@ export function resolveChain(
   }
   for (let z = 0; z < ZONE_COUNT; z++) {
     for (const [i, polys] of current[z]) {
+      // pieces was created with an entry for every wall of the chain.
       pieces.get(chain.walls[i])![z] = polys;
     }
   }
@@ -305,6 +316,10 @@ function virtualJoin(
   nj: NodeId,
   opts: SolveOptions,
 ): {ci: ZoneCuts; cj: ZoneCuts; flags: Flag[]} {
+  // The two walls share no node. joinPair uses `node` only for square and bisector cuts and to
+  // place flags; mitres and butts come from boundary-line intersections. Square and bisector cuts
+  // are for folded or near-straight walls, whose location lines meet far away or not at all, so
+  // the midpoint of the collapsed gap is used instead: it always exists and favours neither wall.
   const node = lerp(nodePos(plan, ni), nodePos(plan, nj), 0.5);
   const ui = outgoing(fi, ni);
   const uj = outgoing(fj, nj);
@@ -334,6 +349,7 @@ function virtualJoin(
       };
     }
   }
+  // No node has id -1, so a plan override never applies at a virtual join.
   const r = joinPair(ei, ej, node, opts, choosePrimary(plan, -1, fi, fj));
   return {ci: r.a, cj: r.b, flags: r.flags};
 }

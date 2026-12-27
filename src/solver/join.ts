@@ -7,7 +7,7 @@ import {bisectorCut, buttCuts, freeEndCut, mitreCut} from './cuts';
 import {STRUCTURE_ZONE} from '../model/types';
 import {type Flag, type SolveOptions, ZONE_COUNT, type ZoneCuts, noCut} from './types';
 
-/** One wall's end at a two-wall join. Mirrored walls see their zones in reverse order. */
+/** One wall's end at a two-wall join. A mirrored end measures offsets towards the other side. */
 export interface JoinEnd {
   frame: WallFrame;
   uOut: Vec2;
@@ -32,7 +32,12 @@ export function endLine(e: JoinEnd, k: number): Line {
 function endOffset(e: JoinEnd, k: number) {
   return e.frame.offsets[k];
 }
-/** Actual zone index for an effective zone index: mirroring a symmetric wall swaps its two finishes. */
+/**
+ * Actual zone index for an effective zone index. Only symmetric build-ups are mirrored, and those
+ * have just two equal finishes (zones 0 and 7) around a structure centred on the location line
+ * (see isSymmetric). So mirroring maps the structure onto itself and swaps the finishes; every
+ * other zone is zero-thick either way.
+ */
 export function actualZone(e: JoinEnd, z: number): number {
   return !e.mirrored ? z : z === 0 ? ZONE_COUNT - 1 : z === ZONE_COUNT - 1 ? 0 : z;
 }
@@ -41,7 +46,7 @@ export function endThickness(e: JoinEnd, z: number): number {
 }
 
 /**
- * The degree-2 join rule (spec §6.5), reused for T-junction through pairs and for collapse joins.
+ * The degree-2 join rule, reused for T-junction through pairs and for collapse joins.
  * Returned cuts are indexed by each wall's actual zone.
  */
 export function joinPair(
@@ -81,6 +86,7 @@ export function joinPair(
       set(endA, a, z, bisectorCut(node, endA.uOut, endB.uOut, endA.uOut));
       set(endB, b, z, bisectorCut(node, endA.uOut, endB.uOut, endB.uOut));
     }
+    // Boundaries 5 and 6 are the faces of the airtight zone.
     if (
       !same &&
       (Math.abs(endOffset(endA, 5) - endOffset(endB, 5)) > 0.5 ||
