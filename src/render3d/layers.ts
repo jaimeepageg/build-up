@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import {prism} from '../geom3d/solid';
+import {clipByPlane} from '../geom3d/clip';
+import {type ConvexSolid, type Plane, type Vec3, prism} from '../geom3d/solid';
 import {toTriangles} from '../geom3d/triangulate';
 import {getBuildUp, MATERIALS} from '../model/buildups';
 import {type MaterialId, type Plan, type WallId, ZONES} from '../model/types';
 import {wallFrame} from '../solver/frame';
 import type {Solution} from '../solver/types';
-import {type ViewState, explodeOffset, zoneVisible} from './convert';
+import {type ViewState, explodeOffset, planCentre, sectionPlane, zoneVisible} from './convert';
+import {createHatchMaterial, setHatchPlane} from './hatch';
 
 interface LayerInfo {
   wallId: WallId;
@@ -15,16 +17,83 @@ interface LayerInfo {
 }
 
 /**
- * One mesh per (wall, zone). Meshes and their buffers are reused across rebuilds and hidden rather
- * than removed when a layer vanishes, so a drag never creates or destroys GPU objects mid-gesture —
- * that is what keeps the model from flickering.
+ * The section as geometry: each solid is cut by the plane, and the faces left on the kept side are
+ * returned apart from the cut faces (the caps), which are drawn by their own hatched mesh.
+ */
+export function sectionPieces(
+  solids: ConvexSolid[],
+  plane: Plane | null,
+): {bodyFaces: Vec3[][]; caps: Vec3[][]} {
+  if (!plane) {
+    return {bodyFaces: solids.flatMap(s => s.faces), caps: []};
+  }
+  const bodyFaces: Vec3[][] = [];
+  const caps: Vec3[][] = [];
+  for (const s of solids) {
+    const {kept, cap} = clipByPlane(s, plane);
+    if (!kept) {
+      continue;
+    }
+    // clipByPlane closes the kept solid with the cap itself; drawing it in the body as well would
+    // put two coplanar faces in the same place.
+    bodyFaces.push(...kept.faces.filter(f => f !== cap));
+    if (cap) {
+      caps.push(cap);
+    }
+  }
+  return {bodyFaces, caps};
+}
+
+/**
+ * One mesh per (wall, zone), with its section cap as a child mesh so that it shares the layer's
+ * visibility and explode offset. Meshes and their buffers are reused across rebuilds and hidden
+ * rather than removed when a layer vanishes, so a drag never creates or destroys GPU objects
+ * mid-gesture — that is what keeps the model from flickering.
  */
 export class LayerMeshes {
   private readonly meshes = new Map<string, THREE.Mesh>();
   private readonly info = new Map<string, LayerInfo>();
   private readonly materials = new Map<MaterialId, THREE.MeshStandardMaterial>();
+  private readonly hatches = new Map<MaterialId, THREE.ShaderMaterial>();
+  /**
+   * Fixed by setSection rather than recomputed on each update: the plane is placed from the plan's
+   * centre, which a drag can move, and the walls a drag doesn't touch keep their old cut.
+   */
+  private plane: Plane | null = null;
+  private readonly planeQuad: THREE.Mesh;
 
-  constructor(private readonly root: THREE.Group) {}
+  constructor(private readonly root: THREE.Group) {
+    this.planeQuad = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0x1e88e5,
+        transparent: true,
+        opacity: 0.08,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        // Pushed back so it loses the depth test to the caps it is coplanar with, and only tints
+        // the empty part of the plane.
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      }),
+    );
+    this.planeQuad.visible = false;
+    this.root.add(this.planeQuad);
+  }
+
+  /** Set the section plane (or none) and recut every wall. Call when the section parameters change. */
+  setSection(plan: Plan, sol: Solution, view: ViewState): void {
+    const centre = planCentre(plan);
+    this.plane = view.section ? sectionPlane(view.section, centre) : null;
+    for (const m of this.hatches.values()) {
+      if (this.plane) {
+        setHatchPlane(m, this.plane);
+      }
+    }
+    this.placePlaneQuad(plan, centre);
+    this.update(plan, sol, 'all', view);
+  }
 
   update(plan: Plan, sol: Solution, changed: Set<WallId> | 'all', view: ViewState): void {
     if (changed === 'all') {
@@ -57,12 +126,16 @@ export class LayerMeshes {
           }
           continue;
         }
-        const mesh = this.meshFor(key, material);
-        this.info.set(key, {wallId: id, zone: z, material, hasGeometry: true});
-        writeGeometry(
-          mesh.geometry,
-          pieces.flatMap(p => prism(p, 0, plan.wallHeight).faces),
+        const {bodyFaces, caps} = sectionPieces(
+          pieces.map(p => prism(p, 0, plan.wallHeight)),
+          this.plane,
         );
+        const mesh = this.meshFor(key, material);
+        this.info.set(key, {wallId: id, zone: z, material, hasGeometry: bodyFaces.length > 0});
+        writeGeometry(mesh.geometry, bodyFaces);
+        const cap = capOf(mesh);
+        writeGeometry(cap.geometry, caps);
+        cap.visible = caps.length > 0;
       }
     }
     this.applyView(plan, view);
@@ -87,10 +160,40 @@ export class LayerMeshes {
     for (const key of [...this.meshes.keys()]) {
       this.remove(key);
     }
-    for (const m of this.materials.values()) {
+    for (const m of [...this.materials.values(), ...this.hatches.values()]) {
       m.dispose();
     }
     this.materials.clear();
+    this.hatches.clear();
+    this.root.remove(this.planeQuad);
+    this.planeQuad.geometry.dispose();
+    (this.planeQuad.material as THREE.Material).dispose();
+  }
+
+  /** The faint quad that shows where the plane is, centred near the plan and sized to cover it. */
+  private placePlaneQuad(plan: Plan, centre: {x: number; y: number}): void {
+    const plane = this.plane;
+    this.planeQuad.visible = plane !== null;
+    if (!plane) {
+      return;
+    }
+    let size = plan.wallHeight;
+    for (const n of plan.nodes.values()) {
+      size = Math.max(size, 2 * Math.hypot(n.x - centre.x, n.y - centre.y));
+    }
+    const mid = {x: centre.x, y: centre.y, z: plan.wallHeight / 2};
+    const off = plane.n.x * mid.x + plane.n.y * mid.y + plane.n.z * mid.z - plane.d;
+    const onPlane = {
+      x: mid.x - off * plane.n.x,
+      y: mid.y - off * plane.n.y,
+      z: mid.z - off * plane.n.z,
+    };
+    this.planeQuad.position.set(onPlane.x / 1000, onPlane.z / 1000, -onPlane.y / 1000);
+    this.planeQuad.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(plane.n.x, plane.n.z, -plane.n.y),
+    );
+    this.planeQuad.scale.setScalar((size * 1.2) / 1000);
   }
 
   private meshFor(key: string, material: MaterialId): THREE.Mesh {
@@ -100,12 +203,31 @@ export class LayerMeshes {
       mesh = new THREE.Mesh(geometry, this.material(material));
       // Bounds change on every drag; skipping culling avoids recomputing them each frame.
       mesh.frustumCulled = false;
+      // The cap is made with its layer, never later, so turning the section on mid-drag creates
+      // nothing.
+      const cap = new THREE.Mesh(new THREE.BufferGeometry(), this.hatch(material));
+      cap.frustumCulled = false;
+      cap.visible = false;
+      mesh.add(cap);
       this.meshes.set(key, mesh);
       this.root.add(mesh);
     } else {
       mesh.material = this.material(material);
+      capOf(mesh).material = this.hatch(material);
     }
     return mesh;
+  }
+
+  private hatch(id: MaterialId): THREE.ShaderMaterial {
+    let m = this.hatches.get(id);
+    if (!m) {
+      m = createHatchMaterial(MATERIALS[id].color, MATERIALS[id].hatch);
+      if (this.plane) {
+        setHatchPlane(m, this.plane);
+      }
+      this.hatches.set(id, m);
+    }
+    return m;
   }
 
   private material(id: MaterialId): THREE.MeshStandardMaterial {
@@ -126,10 +248,16 @@ export class LayerMeshes {
     if (mesh) {
       this.root.remove(mesh);
       mesh.geometry.dispose();
+      capOf(mesh).geometry.dispose();
     }
     this.meshes.delete(key);
     this.info.delete(key);
   }
+}
+
+function capOf(mesh: THREE.Mesh): THREE.Mesh {
+  // meshFor gives every layer mesh exactly one child, its cap.
+  return mesh.children[0] as THREE.Mesh;
 }
 
 /**
