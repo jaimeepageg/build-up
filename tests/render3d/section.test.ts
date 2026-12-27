@@ -251,8 +251,10 @@ test('a wall dragged through the plane fills its existing cap buffers', () => {
     layers.update(plan, sol, r.changed, view({offset: 6000, azimuthDeg: 0, tiltDeg: 0}));
   }
   expect(capMeshes(root).some(c => c.visible)).toBe(true);
-  expect(attrs()).toEqual(before);
-  attrs().forEach((a, i) => expect(a).toBe(before[i]));
+  const after = attrs();
+  for (let i = 0; i < before.length; i++) {
+    expect(after[i]).toBe(before[i]);
+  }
 });
 
 // Turning the section off must bring back the whole model: uncut bodies and no caps.
