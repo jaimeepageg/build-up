@@ -75,7 +75,7 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 
 ### `src/render3d`: drawing
 
-- One mesh per wall per zone. Meshes and their buffers are reused between rebuilds and hidden rather than destroyed when a layer vanishes, so dragging allocates nothing and doesn't flicker.
+- One mesh per wall per zone. Meshes and their buffers are reused between rebuilds and hidden rather than destroyed when a layer vanishes, so dragging doesn't flicker and allocates almost nothing: a buffer is only replaced, with headroom, when a layer's geometry outgrows it.
 - Peel from either side, explode, and hiding layers by material are view settings that don't rebuild geometry.
 - **Section plane:** every layer piece is cut by the plane as a solid, and each cut face is filled by its own cap mesh. Nothing is hidden with three.js clipping planes.
   - Caps are hatched by material in a shader. The pattern depends only on position along the plane, so it runs on unbroken across walls of the same material.
@@ -88,7 +88,7 @@ Not yet connected to the page; the app shell will call these.
 
 - **`PlanView`:** zoom and pan, and conversion between screen pixels (Y down) and plan millimetres (Y up).
 - **Hit-testing:** finds the node or wall under a point. Nodes win, and walls are hit on their location line.
-- **Snapping:** tries, in order, an existing node, a point along a wall, a 15° angle from the drawing start (with the length rounded to the grid), the grid, then nothing.
+- **Snapping:** tries, in order, an existing node, a point along a wall, a 15° angle from the previous point of the chain (with the length rounded to the grid), the grid, then nothing.
 - **`drawPlan`:** draws the plan on a canvas: layer pieces in their material colours, centre lines, nodes, the selection, flag markers, the drawing preview and the section line.
 - **`PlanController`:** turns pointer and key input, in plan millimetres, into edit operations. It has no DOM code.
   - Select: drag a node or a wall. Dropping a node on another node merges them; dropping it on a wall splits the wall and joins it.
@@ -101,6 +101,7 @@ Not yet connected to the page; the app shell will call these.
 - Four or more walls meeting at one point, walls crossing mid-span, and a step in the airtight layer where two build-ups meet in a straight line are flagged, not solved.
 - A short wall at the end of a chain beside a T-junction is not collapsed. It overlaps its neighbours and is flagged.
 - As a short wall shrinks, its layers vanish in groups (on the sample bay, the outer five at about 197 mm), not one at a time.
+- Two nearly parallel wall pieces that don't touch can, rarely, be flagged as `crossing`: the segment intersection test is dominated by rounding when the segments are almost collinear.
 
 ## Tests
 
@@ -110,7 +111,8 @@ Tests live in `tests/`, mirroring `src/`. Besides unit tests, they include:
 - membrane continuity at corners;
 - sweeps that shrink walls to nothing;
 - a random-drag test on the sample house that checks every piece is convex and every overlap is flagged;
-- checks that the incremental rebuild matches a full solve.
+- checks that the incremental rebuild matches a full solve, including for drags fed through the plan controller;
+- section caps checked against exact areas, and random section planes through the sample house that check every cut piece is closed and no volume is lost.
 
 ## Licence
 
