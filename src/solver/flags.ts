@@ -48,50 +48,64 @@ const OVERLAP_MM2 = 1;
  */
 export function detectOverlaps(sol: Solution): Flag[] {
   const pieces: Array<{wallId: WallId; poly: Vec2[]; box: ReturnType<typeof aabb>}> = [];
+  // Each wall's pieces are contiguous in `pieces`; its box bounds all of their boxes.
+  const walls: Array<{start: number; end: number; box: ReturnType<typeof aabb>}> = [];
   for (const ws of [...sol.walls.values()].sort((a, b) => a.wallId - b.wallId)) {
+    const start = pieces.length;
     for (const zone of ws.zones) {
       for (const poly of zone) {
         pieces.push({wallId: ws.wallId, poly, box: aabb(poly)});
       }
     }
+    if (pieces.length > start) {
+      walls.push({start, end: pieces.length, box: aabb(ws.zones.flat(2))});
+    }
   }
+  const disjoint = (p: ReturnType<typeof aabb>, q: ReturnType<typeof aabb>) =>
+    p.maxX < q.minX || q.maxX < p.minX || p.maxY < q.minY || q.maxY < p.minY;
   // `extra` takes the overlap flags raised so far, so each pair of walls is flagged only once.
   const covered = (a: WallId, b: WallId, extra: Flag[]) =>
     [...sol.flags, ...extra].some(
       f => f.severity === 'error' && f.wallIds.includes(a) && f.wallIds.includes(b),
     );
   const out: Flag[] = [];
-  for (let i = 0; i < pieces.length; i++) {
-    for (let j = i + 1; j < pieces.length; j++) {
-      const pieceP = pieces[i];
-      const pieceQ = pieces[j];
-      if (
-        pieceP.box.maxX < pieceQ.box.minX ||
-        pieceQ.box.maxX < pieceP.box.minX ||
-        pieceP.box.maxY < pieceQ.box.minY ||
-        pieceQ.box.maxY < pieceP.box.minY
-      ) {
-        continue;
+  // Pairs are visited in (i, j) order, which decides the first-flagged pair (and so `at`) for each
+  // pair of walls. Skipping walls whose boxes are disjoint only drops pairs the piece box test would
+  // reject anyway, so it keeps that order.
+  for (let w = 0; w < walls.length; w++) {
+    const near = walls.slice(w).filter(other => !disjoint(walls[w].box, other.box));
+    for (let i = walls[w].start; i < walls[w].end; i++) {
+      for (const other of near) {
+        for (let j = Math.max(other.start, i + 1); j < other.end; j++) {
+          const pieceP = pieces[i];
+          const pieceQ = pieces[j];
+          if (disjoint(pieceP.box, pieceQ.box)) {
+            continue;
+          }
+          if (covered(pieceP.wallId, pieceQ.wallId, out)) {
+            continue;
+          }
+          const overlap = convexIntersection(pieceP.poly, pieceQ.poly);
+          if (Math.abs(area(overlap)) <= OVERLAP_MM2) {
+            continue;
+          }
+          const at = overlap.reduce(
+            (s, p) => ({x: s.x + p.x / overlap.length, y: s.y + p.y / overlap.length}),
+            {x: 0, y: 0},
+          );
+          out.push({
+            kind: 'overlap',
+            severity: 'error',
+            at,
+            wallIds:
+              pieceP.wallId === pieceQ.wallId ? [pieceP.wallId] : [pieceP.wallId, pieceQ.wallId],
+            message:
+              pieceP.wallId === pieceQ.wallId
+                ? 'layers of this wall overlap'
+                : 'walls overlap here',
+          });
+        }
       }
-      if (covered(pieceP.wallId, pieceQ.wallId, out)) {
-        continue;
-      }
-      const overlap = convexIntersection(pieceP.poly, pieceQ.poly);
-      if (Math.abs(area(overlap)) <= OVERLAP_MM2) {
-        continue;
-      }
-      const at = overlap.reduce(
-        (s, p) => ({x: s.x + p.x / overlap.length, y: s.y + p.y / overlap.length}),
-        {x: 0, y: 0},
-      );
-      out.push({
-        kind: 'overlap',
-        severity: 'error',
-        at,
-        wallIds: pieceP.wallId === pieceQ.wallId ? [pieceP.wallId] : [pieceP.wallId, pieceQ.wallId],
-        message:
-          pieceP.wallId === pieceQ.wallId ? 'layers of this wall overlap' : 'walls overlap here',
-      });
     }
   }
   return out;
