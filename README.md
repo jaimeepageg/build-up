@@ -6,25 +6,19 @@ It is written in TypeScript with no geometry, CSG or triangulation library. thre
 
 ## Current state
 
-The geometry core, a 3D view, and the plan view's drawing and editing logic are built. The plan view isn't wired into the app yet. `npm run dev` opens a view-only 3D preview of the plan saved in the browser, or of the built-in sample house if none is saved. Drag to orbit and scroll to zoom. Until a toolbar exists, the preview reads these URL parameters:
+`npm run dev` opens the app. The plan is on the left and the 3D model on the right; every edit in the plan rebuilds the model as you make it. It opens the plan saved in the browser, or the built-in sample house if none is saved.
 
-| Parameter | Effect |
-|---|---|
-| `explode=120` | Moves each layer 120 mm per step away from the structure layer |
-| `extPeel=2` | Hides the outermost 2 layers |
-| `intPeel=1` | Hides the innermost layer |
-| `section=1` | Turns on the section plane |
-| `sectionAz=30` | Turns the plane's normal 30° anticlockwise from east |
-| `sectionTilt=30` | Tilts the plane 30° from vertical; 90 is a horizontal plan cut |
-| `sectionOffset=1200` | Moves the plane 1200 mm along its normal from the plan centre |
-
-For example: `http://localhost:5173/?explode=120&extPeel=1`, or a plan cut at 1200 mm: `http://localhost:5173/?section=1&sectionTilt=90&sectionOffset=1200`.
+- **Toolbar:** Select and Draw tools, the build-up for new walls, grid snapping, peel from either side, explode, and the section plane (on or off, offset, azimuth, tilt). It also has two section presets, through the selected wall and a plan cut at 1200 mm, and a button that replaces the plan with the sample house.
+- **Panel:** the selected wall's length, build-up and Flip button. For each two-wall corner at its ends, it shows which wall runs through, with a Swap button. A legend lists the plan's materials, each with a checkbox to hide it. The warnings list shows the solver's flags; clicking one selects its wall and centres the plan on it.
+- **Plan view:** the wheel zooms; the middle button, or Space with the left button, pans. Keys: V selects, D draws, Escape ends a chain, Delete or Backspace removes the selected wall.
+- **3D view:** drag to orbit, scroll to zoom. The plan view shows the section plane's trace at half the wall height.
+- **Autosave:** the plan is saved to the browser after every change.
 
 ## Commands
 
 ```sh
 npm install
-npm run dev        # 3D preview on http://localhost:5173
+npm run dev        # the app on http://localhost:5173
 npm test           # Vitest, all tests
 npm run lint       # Biome: Google TypeScript style, formatting and lint rules
 npm run lint:fix   # apply safe fixes
@@ -84,10 +78,8 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 
 ### `src/plan`: the plan view and editing
 
-Not yet connected to the page; the app shell will call these.
-
 - **`PlanView`:** zoom and pan, and conversion between screen pixels (Y down) and plan millimetres (Y up).
-- **Hit-testing:** finds the node or wall under a point. Nodes win, and walls are hit on their location line.
+- **Hit-testing:** finds the node or wall under a point. Nodes win, then a wall's location line, then, given the solution, the wall whose layer pieces contain the point, so a click anywhere on a wall's thickness selects it.
 - **Snapping:** tries, in order, an existing node, a point along a wall, a 15° angle from the previous point of the chain (with the length rounded to the grid), the grid, then nothing.
 - **`drawPlan`:** draws the plan on a canvas: layer pieces in their material colours, centre lines, nodes, the selection, flag markers, the drawing preview and the section line.
 - **`PlanController`:** turns pointer and key input, in plan millimetres, into edit operations. It has no DOM code.
@@ -95,6 +87,10 @@ Not yet connected to the page; the app shell will call these.
   - Draw: each click adds a wall from the previous point, with its exterior side matched to the wall before. Escape ends the chain.
   - Delete or Backspace removes the selected wall.
   - Every drag reports the nodes it moved, so the incremental rebuild can run; changes to the plan's structure are reported separately.
+
+### `src/ui`: the page
+
+`App` lays out the page, owns the plan and its solution, and wires the toolbar, panel, plan view and 3D view together. Input events only mark what changed; once per animation frame it solves at most once: an incremental rebuild for moved nodes, a full solve for anything else. It then updates the meshes, saves, and redraws. It decides nothing about geometry or junctions itself.
 
 ## Known limitations
 

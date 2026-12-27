@@ -58,6 +58,15 @@ export function sectionPlane(s: SectionParams, centre: Vec2): Plane {
   return {n, d: n.x * centre.x + n.y * centre.y + s.offset};
 }
 
+/** A vertical section square across the wall a→b through its middle, for `sectionPlane(…, anchor)`. */
+export function sectionAcross(a: Vec2, b: Vec2, anchor: Vec2): SectionParams {
+  const az = Math.atan2(b.y - a.y, b.x - a.x);
+  const mid = scale({x: a.x + b.x, y: a.y + b.y}, 0.5);
+  const offset = Math.cos(az) * (mid.x - anchor.x) + Math.sin(az) * (mid.y - anchor.y);
+  const deg = ((((az * 180) / Math.PI) % 360) + 360) % 360;
+  return {offset, azimuthDeg: deg, tiltDeg: 0};
+}
+
 /**
  * Where the plane crosses the horizontal plane at height z, as a plan line of length 2 · halfLen
  * centred on the point nearest the anchor. Null for a horizontal plane, which has no such line.

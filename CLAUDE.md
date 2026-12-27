@@ -44,6 +44,7 @@ Imports only point down this list:
 3. `src/model` (imports geom2d)
 4. `src/solver` (imports geom2d and model)
 5. `src/render3d` (imports all of the above; the only module that imports three.js) and `src/plan` (imports geom2d, model and solver; no three.js, and the controller has no DOM code)
+6. `src/ui` (the DOM page; imports all of the above). Wiring only: no geometry, junction or solver logic.
 
 Tests live in `tests/`, mirroring `src/`. Shared helpers are in `tests/helpers` (plans, invariants, a seeded RNG).
 

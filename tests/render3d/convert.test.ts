@@ -7,6 +7,7 @@ import {
   sectionPlane,
   planCentre,
   planeTrace,
+  sectionAcross,
 } from '../../src/render3d/convert';
 import {sampleHouse} from '../../src/model/sample';
 import {rect} from '../helpers/plans';
@@ -63,4 +64,22 @@ test('planeTrace lies on the section plane at the given height, centred on the a
   expect((centre.x - mid.x) * dir.x + (centre.y - mid.y) * dir.y).toBeCloseTo(0, 3);
   const planCut = sectionPlane({offset: 1200, azimuthDeg: 0, tiltDeg: 90}, centre);
   expect(planeTrace(planCut, 1350, centre, 8000)).toBeNull();
+});
+
+// "Through wall" must cut square across the wall at its middle, wherever the anchor is, or the
+// section misses the wall it was asked for.
+test('sectionAcross gives a vertical plane through the wall midpoint, normal along the wall', () => {
+  const a = v(1000, 2000);
+  const b = v(4000, 6000);
+  const anchor = v(-500, 700);
+  const s = sectionAcross(a, b, anchor);
+  expect(s.tiltDeg).toBe(0);
+  expect(s.azimuthDeg).toBeGreaterThanOrEqual(0);
+  expect(s.azimuthDeg).toBeLessThan(360);
+  const plane = sectionPlane(s, anchor);
+  const mid = v(2500, 4000);
+  expect(plane.n.x * mid.x + plane.n.y * mid.y - plane.d).toBeCloseTo(0, 6);
+  expect(plane.n.x * 3 + plane.n.y * 4).toBeCloseTo(5, 6);
+  // A wall pointing into the third quadrant still gets an azimuth in [0, 360).
+  expect(sectionAcross(b, a, anchor).azimuthDeg).toBeCloseTo(180 + s.azimuthDeg, 6);
 });

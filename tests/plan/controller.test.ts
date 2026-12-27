@@ -173,7 +173,7 @@ test("with a solution set, clicking a wall's plasterboard selects that wall", ()
   const c = new PlanController(plan, () => {});
   c.solution = solveAll(plan);
   const south = [...plan.walls.values()].find(w => w.a === 1)!.id;
-  // The plasterboard, on the inner face, is far from the location line along the outer face.
+  // The plasterboard, on the inner face, is far from the location line on the structure's outer face.
   const piece = c.solution.walls.get(south)!.zones[7][0];
   const x = piece.reduce((s, p) => s + p.x, 0) / piece.length;
   const y = piece.reduce((s, p) => s + p.y, 0) / piece.length;

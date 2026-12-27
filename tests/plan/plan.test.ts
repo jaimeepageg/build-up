@@ -87,8 +87,8 @@ test('hitTest with a solution selects the wall whose layer is under the point', 
     piece.reduce((s, p) => s + p.x, 0) / piece.length,
     piece.reduce((s, p) => s + p.y, 0) / piece.length,
   );
-  // The location line runs along the outer face, so the plasterboard on the inner face is too far
-  // from it for the line test alone.
+  // The location line runs along the structure's outer face, so the plasterboard on the inner face
+  // is too far from it for the line test alone.
   expect(hitTest(plan, c, 50)).toBeNull();
   expect(hitTest(plan, c, 50, sol)).toMatchObject({kind: 'wall', id: south});
   // Nodes still win, and the empty floor still hits nothing.
