@@ -65,7 +65,7 @@ For every node, the solver works out how each zone of each wall is cut there. Ea
 - **Short walls in a chain** (walls meeting two at a time) give up overlapping zones to their neighbours, so they vanish without overlaps.
 - **Global checks:** walls that cross without a shared node, and any remaining overlaps, are flagged.
 
-Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fold-back`, `degree-4`, `crossing`, `overlap`, `airtight-step` and `collapse-unresolved`.
+Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fold-back`, `degree-4`, `crossing`, `overlap` and `airtight-step`. A seventh, `collapse-unresolved`, only appears if the solver itself has a bug: it stops the short-wall collapse from looping forever.
 
 **Incremental rebuild** (`solveIncremental`) re-solves only the walls at the nodes that moved, their neighbours, and any whole chain they touch. It returns the set of walls that changed.
 
