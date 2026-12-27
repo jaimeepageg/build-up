@@ -62,3 +62,13 @@ test('a partition meeting an external wall with opposite sides is mirrored, not 
   expect(sol.flags).toEqual([]);
   expect(overlappingPairs(sol)).toEqual([]);
 });
+
+// Found by the fuzz test: at a shallow joint (2–3° off straight) the secondary's structure faces are
+// nearly parallel to the primary, so a butt sends the primary's studs metres past the corner.
+// Shallow and very acute corners therefore mitre their structure too.
+test.each([[177.7], [165], [20]])('a %s° joint keeps structure within the corner (no runaway butt)', ang => {
+  const plan = corner(ang, 'tf140-larch', 'tf140-larch');
+  const sol = solveAll(plan), mitre = solveAll(plan, { structureJoint: 'mitre' });
+  expect(zoneArea(sol, [1], 4)).toBeCloseTo(zoneArea(mitre, [1], 4), 0);
+  expect(zoneArea(sol, [2], 4)).toBeCloseTo(zoneArea(mitre, [2], 4), 0);
+});

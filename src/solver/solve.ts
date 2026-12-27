@@ -2,6 +2,7 @@ import { Plan, WallId } from '../model/types';
 import { WallFrame, wallFrame } from './frame';
 import { solveJunction } from './junction';
 import { findChains, resolveChain } from './chains';
+import { detectCrossings, detectOverlaps } from './flags';
 import { Solution, SolveOptions } from './types';
 
 export function solveAll(plan: Plan, opts: SolveOptions = {}): Solution {
@@ -18,5 +19,7 @@ export function solveAll(plan: Plan, opts: SolveOptions = {}): Solution {
     sol.flags.push(...r.flags);
   }
   sol.walls = new Map([...sol.walls].sort((a, b) => a[0] - b[0]));
+  sol.flags.push(...detectCrossings(plan, frames));
+  sol.flags.push(...detectOverlaps(sol));
   return sol;
 }

@@ -17,6 +17,13 @@ export interface JoinEnd {
 const FOLD_BACK_DEG = 1;
 const STRAIGHT_SAME_DEG = 1;
 const STRAIGHT_DIFF_DEG = 15;
+/**
+ * A structure butt only applies at real corners. Outside this range the secondary's faces are close
+ * to parallel with the primary (shallow) or the corner region is long and thin (acute), so a butt
+ * would send the primary's studs far past the corner; those corners mitre their structure instead.
+ */
+const BUTT_MIN_DEG = 30;
+const BUTT_MAX_DEG = 150;
 
 export const endLine = (e: JoinEnd, k: number): Line => boundaryLine(e.frame, k, e.mirrored);
 /** Boundary offset along the end's effective exterior normal (unchanged by mirroring, see boundaryLine). */
@@ -72,6 +79,7 @@ export function joinPair(
   for (let z = 0; z < ZONE_COUNT; z++) {
     if (endThickness(A, z) === 0 && endThickness(B, z) === 0) continue;
     const butt = z === STRUCTURE_ZONE && opts.structureJoint !== 'mitre' && primary !== null
+      && theta >= BUTT_MIN_DEG && theta <= BUTT_MAX_DEG
       && endThickness(A, z) > 0 && endThickness(B, z) > 0;
     if (butt) {
       const aIsPrimary = primary === A.frame.wall.id;
