@@ -1,15 +1,19 @@
 import * as THREE from 'three';
-import { v } from '../../src/geom2d/vec';
-import { prism } from '../../src/geom3d/solid';
-import { moveNode } from '../../src/model/edit';
-import { solveAll } from '../../src/solver/solve';
-import { solveIncremental } from '../../src/solver/incremental';
-import { LayerMeshes, writeGeometry } from '../../src/render3d/layers';
-import { ViewState } from '../../src/render3d/convert';
-import { bayPlan } from '../helpers/plans';
+import {v} from '../../src/geom2d/vec';
+import {prism, type Vec3} from '../../src/geom3d/solid';
+import {moveNode} from '../../src/model/edit';
+import {solveAll} from '../../src/solver/solve';
+import {solveIncremental} from '../../src/solver/incremental';
+import {LayerMeshes, writeGeometry} from '../../src/render3d/layers';
+import type {ViewState} from '../../src/render3d/convert';
+import {bayPlan} from '../helpers/plans';
 
-const view = (): ViewState => ({ extPeel: 0, intPeel: 0, explode: 0, hiddenMaterials: new Set(), section: null });
-const box = (w: number) => prism([v(0, 0), v(w, 0), v(w, 10), v(0, 10)], 0, 10).faces;
+function view(): ViewState {
+  return {extPeel: 0, intPeel: 0, explode: 0, hiddenMaterials: new Set(), section: null};
+}
+function box(w: number): Vec3[][] {
+  return prism([v(0, 0), v(w, 0), v(w, 10), v(0, 10)], 0, 10).faces;
+}
 
 // Reusing buffers is what keeps a drag from allocating (and flickering) every frame.
 test('writeGeometry reuses its buffer when the new geometry fits, and grows it when not', () => {
@@ -26,13 +30,23 @@ test('writeGeometry reuses its buffer when the new geometry fits, and grows it w
 
 test('writeGeometry converts plan mm (Z up) to Three metres (Y up)', () => {
   const g = new THREE.BufferGeometry();
-  writeGeometry(g, [[{ x: 1000, y: 2000, z: 3000 }, { x: 1000, y: 2000, z: 3000 }, { x: 1000, y: 2000, z: 3000 }]]);
-  expect(Array.from((g.getAttribute('position').array as Float32Array).slice(0, 3))).toEqual([1, 3, -2]);
+  writeGeometry(g, [
+    [
+      {x: 1000, y: 2000, z: 3000},
+      {x: 1000, y: 2000, z: 3000},
+      {x: 1000, y: 2000, z: 3000},
+    ],
+  ]);
+  expect(Array.from((g.getAttribute('position').array as Float32Array).slice(0, 3))).toEqual([
+    1, 3, -2,
+  ]);
 });
 
 // Spec §6.7: a vanished layer is hidden, not disposed, and meshes are never recreated mid-drag.
 test('dragging a bay front to nothing hides its layers without creating or removing meshes', () => {
-  const plan = bayPlan(1800), root = new THREE.Group(), layers = new LayerMeshes(root);
+  const plan = bayPlan(1800);
+  const root = new THREE.Group();
+  const layers = new LayerMeshes(root);
   let sol = solveAll(plan);
   layers.update(plan, sol, 'all', view());
   const meshes = [...root.children];
@@ -47,13 +61,19 @@ test('dragging a bay front to nothing hides its layers without creating or remov
 });
 
 test('peel and hidden materials toggle visibility only', () => {
-  const plan = bayPlan(1800), root = new THREE.Group(), layers = new LayerMeshes(root);
+  const plan = bayPlan(1800);
+  const root = new THREE.Group();
+  const layers = new LayerMeshes(root);
   const sol = solveAll(plan);
   layers.update(plan, sol, 'all', view());
   const all = root.children.filter(m => m.visible).length;
-  layers.applyView(plan, { ...view(), extPeel: 1 });
+  layers.applyView(plan, {...view(), extPeel: 1});
   const peeled = root.children.filter(m => m.visible).length;
-  layers.applyView(plan, { ...view(), hiddenMaterials: new Set(['plasterboard']) });
+  layers.applyView(plan, {...view(), hiddenMaterials: new Set(['plasterboard'])});
   const noBoard = root.children.filter(m => m.visible).length;
-  expect([peeled < all, noBoard < all, root.children.length]).toEqual([true, true, root.children.length]);
+  expect([peeled < all, noBoard < all, root.children.length]).toEqual([
+    true,
+    true,
+    root.children.length,
+  ]);
 });

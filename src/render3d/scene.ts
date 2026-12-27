@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Vec2 } from '../geom2d/vec';
+import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
+import type {Vec2} from '../geom2d/vec';
 
 export interface SceneCtx {
   renderer: THREE.WebGLRenderer;
@@ -16,7 +16,7 @@ export interface SceneCtx {
 }
 
 export function createScene(container: HTMLElement): SceneCtx {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  const renderer = new THREE.WebGLRenderer({antialias: true});
   renderer.setPixelRatio(window.devicePixelRatio);
   container.appendChild(renderer.domElement);
 
@@ -38,7 +38,8 @@ export function createScene(container: HTMLElement): SceneCtx {
   scene.add(root);
 
   const resize = () => {
-    const w = container.clientWidth, h = container.clientHeight;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
     renderer.setSize(w, h, false);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -49,7 +50,12 @@ export function createScene(container: HTMLElement): SceneCtx {
   resize();
 
   return {
-    renderer, scene, camera, controls, root, resize,
+    renderer,
+    scene,
+    camera,
+    controls,
+    root,
+    resize,
     render: () => {
       controls.update();
       renderer.render(scene, camera);

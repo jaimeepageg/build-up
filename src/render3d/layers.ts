@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { prism } from '../geom3d/solid';
-import { toTriangles } from '../geom3d/triangulate';
-import { getBuildUp, MATERIALS } from '../model/buildups';
-import { MaterialId, Plan, WallId, ZONES } from '../model/types';
-import { wallFrame } from '../solver/frame';
-import { Solution } from '../solver/types';
-import { ViewState, explodeOffset, zoneVisible } from './convert';
+import {prism} from '../geom3d/solid';
+import {toTriangles} from '../geom3d/triangulate';
+import {getBuildUp, MATERIALS} from '../model/buildups';
+import {type MaterialId, type Plan, type WallId, ZONES} from '../model/types';
+import {wallFrame} from '../solver/frame';
+import type {Solution} from '../solver/types';
+import {type ViewState, explodeOffset, zoneVisible} from './convert';
 
 interface LayerInfo {
   wallId: WallId;
@@ -28,13 +28,20 @@ export class LayerMeshes {
 
   update(plan: Plan, sol: Solution, changed: Set<WallId> | 'all', view: ViewState): void {
     if (changed === 'all') {
-      for (const [key, inf] of this.info) if (!plan.walls.has(inf.wallId)) this.remove(key);
+      for (const [key, inf] of this.info) {
+        if (!plan.walls.has(inf.wallId)) {
+          this.remove(key);
+        }
+      }
     }
     const ids = changed === 'all' ? [...sol.walls.keys()] : [...changed];
     for (const id of ids) {
-      const wall = plan.walls.get(id), ws = sol.walls.get(id);
+      const wall = plan.walls.get(id);
+      const ws = sol.walls.get(id);
       if (!wall || !ws) {
-        for (let z = 0; z < ZONES.length; z++) this.remove(`${id}:${z}`);
+        for (let z = 0; z < ZONES.length; z++) {
+          this.remove(`${id}:${z}`);
+        }
         continue;
       }
       const bu = getBuildUp(wall.buildUp);
@@ -44,12 +51,17 @@ export class LayerMeshes {
         const pieces = ws.zones[z];
         if (!material || !pieces.length) {
           const inf = this.info.get(key);
-          if (inf) inf.hasGeometry = false;
+          if (inf) {
+            inf.hasGeometry = false;
+          }
           continue;
         }
         const mesh = this.meshFor(key, material);
-        this.info.set(key, { wallId: id, zone: z, material, hasGeometry: true });
-        writeGeometry(mesh.geometry, pieces.flatMap(p => prism(p, 0, plan.wallHeight).faces));
+        this.info.set(key, {wallId: id, zone: z, material, hasGeometry: true});
+        writeGeometry(
+          mesh.geometry,
+          pieces.flatMap(p => prism(p, 0, plan.wallHeight).faces),
+        );
       }
     }
     this.applyView(plan, view);
@@ -59,17 +71,23 @@ export class LayerMeshes {
   applyView(plan: Plan, view: ViewState): void {
     for (const [key, inf] of this.info) {
       const mesh = this.meshes.get(key)!;
-      mesh.visible = inf.hasGeometry && zoneVisible(inf.zone, view.extPeel, view.intPeel)
-        && !view.hiddenMaterials.has(inf.material);
+      mesh.visible =
+        inf.hasGeometry &&
+        zoneVisible(inf.zone, view.extPeel, view.intPeel) &&
+        !view.hiddenMaterials.has(inf.material);
       const f = view.explode ? wallFrame(plan, inf.wallId) : null;
-      const o = f ? explodeOffset(f, inf.zone, view.explode) : { x: 0, y: 0 };
+      const o = f ? explodeOffset(f, inf.zone, view.explode) : {x: 0, y: 0};
       mesh.position.set(o.x / 1000, 0, -o.y / 1000);
     }
   }
 
   dispose(): void {
-    for (const key of [...this.meshes.keys()]) this.remove(key);
-    for (const m of this.materials.values()) m.dispose();
+    for (const key of [...this.meshes.keys()]) {
+      this.remove(key);
+    }
+    for (const m of this.materials.values()) {
+      m.dispose();
+    }
     this.materials.clear();
   }
 
@@ -91,7 +109,11 @@ export class LayerMeshes {
   private material(id: MaterialId): THREE.MeshStandardMaterial {
     let m = this.materials.get(id);
     if (!m) {
-      m = new THREE.MeshStandardMaterial({ color: MATERIALS[id].color, roughness: 0.85, metalness: 0 });
+      m = new THREE.MeshStandardMaterial({
+        color: MATERIALS[id].color,
+        roughness: 0.85,
+        metalness: 0,
+      });
       this.materials.set(id, m);
     }
     return m;
@@ -112,8 +134,11 @@ export class LayerMeshes {
  * Write triangles into an existing geometry, reusing its buffers when they are big enough and
  * growing them with headroom otherwise, so steady dragging allocates nothing.
  */
-export function writeGeometry(geometry: THREE.BufferGeometry, faces: Parameters<typeof toTriangles>[0]): void {
-  const { positions, normals } = toTriangles(faces);
+export function writeGeometry(
+  geometry: THREE.BufferGeometry,
+  faces: Parameters<typeof toTriangles>[0],
+): void {
+  const {positions, normals} = toTriangles(faces);
   const count = positions.length / 3;
   let pos = geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
   let nor = geometry.getAttribute('normal') as THREE.BufferAttribute | undefined;
@@ -124,11 +149,16 @@ export function writeGeometry(geometry: THREE.BufferGeometry, faces: Parameters<
     geometry.setAttribute('position', pos);
     geometry.setAttribute('normal', nor);
   }
-  const pa = pos.array as Float32Array, na = nor!.array as Float32Array;
+  const pa = pos.array as Float32Array;
+  const na = nor!.array as Float32Array;
   for (let i = 0; i < positions.length; i += 3) {
     // Plan (x, y, z-up, mm) → Three (x, y-up, -z, m).
-    pa[i] = positions[i] / 1000; pa[i + 1] = positions[i + 2] / 1000; pa[i + 2] = -positions[i + 1] / 1000;
-    na[i] = normals[i]; na[i + 1] = normals[i + 2]; na[i + 2] = -normals[i + 1];
+    pa[i] = positions[i] / 1000;
+    pa[i + 1] = positions[i + 2] / 1000;
+    pa[i + 2] = -positions[i + 1] / 1000;
+    na[i] = normals[i];
+    na[i + 1] = normals[i + 2];
+    na[i + 2] = -normals[i + 1];
   }
   pos.needsUpdate = true;
   nor!.needsUpdate = true;

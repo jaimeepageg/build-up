@@ -92,7 +92,7 @@ tests/  (mirrors src/)   + tests/helpers/plans.ts, tests/helpers/invariants.ts, 
   - `type Vec2 = { x: number; y: number }`; `v(x,y)`, `add`, `sub`, `scale`, `dot`, `cross` (z of 2D cross), `len`, `norm`, `perpLeft(a) = (-a.y, a.x)`, `perpRight(a) = (a.y, -a.x)`, `dist`, `lerp`.
   - `interface Line { p: Vec2; d: Vec2 }` (d unit). `intersectLines(a: Line, b: Line): Vec2 | null` (null when `|cross(a.d,b.d)| < 1e-9`). `lineThrough(p: Vec2, q: Vec2): Line`.
   - `interface HalfPlane { n: Vec2; c: number }` — keeps points with `dot(n,p) <= c`. `halfPlaneFacing(l: Line, inward: Vec2): HalfPlane` — keeps the side `inward` points towards from the line. `complement(h): HalfPlane` (`{n:-n, c:-c}`). `clipConvex(poly: Vec2[], h: HalfPlane): Vec2[]` (Sutherland–Hodgman, drops consecutive duplicates within `LEN_EPS`, returns `[]` if fewer than 3 points).
-  - `area(poly): number` (signed, CCW positive). `isConvex(poly, eps=1e-6): boolean`. `convexIntersection(a, b): Vec2[]` (clip `a` by each edge half-plane of CCW `b`). `aabb(poly): {minX,minY,maxX,maxY}`. `segmentsIntersect(p1,p2,q1,q2): Vec2 | null` (proper intersection only, excluding shared endpoints within 1e-6). `ensureCCW(poly)`.
+  - `area(poly): number` (signed, CCW positive). `isConvex(poly, eps=1e-6): boolean`. `convexIntersection(a, b): Vec2[]` (clip `a` by each edge half-plane of CCW `b`). `aabb(poly): {minX,minY,maxX,maxY}`. `segmentsIntersect(p1,p2,q1,q2): Vec2 | null` (proper intersection only, excluding shared endpoints within 1e-6). `ensureCcw(poly)`.
   - Constants exported from `polygon.ts`: `AREA_EPS = 0.01`, `LEN_EPS = 1e-6`.
 
 - [ ] **Step 1: Scaffold.** `git init`; `npm init -y`; `npm i three`; `npm i -D typescript vite vitest @types/three`. `package.json` scripts: `"dev": "vite"`, `"build": "tsc --noEmit && vite build"`, `"test": "vitest run"`. `tsconfig.json`: `strict: true`, `target: ES2022`, `module: ESNext`, `moduleResolution: bundler`, `include: ["src","tests"]`. `.gitignore`: `node_modules`, `dist`. `index.html` with `<div id="app">` and `<script type="module" src="/src/main.ts">`.
@@ -148,7 +148,7 @@ test('segmentsIntersect ignores shared endpoints', () => {
 - Test: `tests/geom3d/geom3d.test.ts`
 
 **Interfaces:**
-- Consumes: `Vec2`, `ensureCCW` (Task 1).
+- Consumes: `Vec2`, `ensureCcw` (Task 1).
 - Produces:
   - `type Vec3 = { x: number; y: number; z: number }` with `add3, sub3, scale3, dot3, cross3, norm3`.
   - `interface Plane { n: Vec3; d: number }` — the kept side is `dot3(n,p) <= d`; `n` unit.
