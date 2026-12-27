@@ -1,0 +1,43 @@
+import {type Vec2, v} from '../geom2d/vec';
+import type {Plan} from '../model/types';
+
+/** Margin around the plan's nodes when fitting, so wall layers outside the location lines show. */
+const FIT_MARGIN_MM = 1000;
+/** Extent shown when fitting a plan with no nodes. */
+const EMPTY_PLAN_HALF_MM = 5000;
+
+/** World (mm, Y up) to screen (px, Y down): screen = pan + world · scale, with Y negated. */
+export class PlanView {
+  /** Pixels per millimetre. */
+  scale = 0.05;
+  panX = 0;
+  panY = 0;
+
+  toScreen(p: Vec2): Vec2 {
+    return v(this.panX + p.x * this.scale, this.panY - p.y * this.scale);
+  }
+
+  toWorld(s: Vec2): Vec2 {
+    return v((s.x - this.panX) / this.scale, (this.panY - s.y) / this.scale);
+  }
+
+  zoomAt(screen: Vec2, factor: number): void {
+    const w = this.toWorld(screen);
+    this.scale *= factor;
+    this.panX = screen.x - w.x * this.scale;
+    this.panY = screen.y + w.y * this.scale;
+  }
+
+  fit(plan: Plan, w: number, h: number): void {
+    const nodes = [...plan.nodes.values()];
+    const xs = nodes.length ? nodes.map(n => n.x) : [-EMPTY_PLAN_HALF_MM, EMPTY_PLAN_HALF_MM];
+    const ys = nodes.length ? nodes.map(n => n.y) : [-EMPTY_PLAN_HALF_MM, EMPTY_PLAN_HALF_MM];
+    const minX = Math.min(...xs) - FIT_MARGIN_MM;
+    const maxX = Math.max(...xs) + FIT_MARGIN_MM;
+    const minY = Math.min(...ys) - FIT_MARGIN_MM;
+    const maxY = Math.max(...ys) + FIT_MARGIN_MM;
+    this.scale = Math.min(w / (maxX - minX), h / (maxY - minY));
+    this.panX = w / 2 - ((minX + maxX) / 2) * this.scale;
+    this.panY = h / 2 + ((minY + maxY) / 2) * this.scale;
+  }
+}
