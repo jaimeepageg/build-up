@@ -1,16 +1,17 @@
-// Temporary 3D preview of the sample house (Task 11). The full app shell replaces this in Task 15.
+// View-only 3D preview of the saved plan, or of the sample house when none is saved.
 import {loadPlan} from './model/plan';
 import {solveAll} from './solver/solve';
 import {createScene} from './render3d/scene';
 import {LayerMeshes} from './render3d/layers';
 import {planCentre} from './render3d/convert';
 
+// index.html always provides #app.
 const app = document.getElementById('app')!;
 app.style.cssText = 'position:fixed;inset:0';
 const ctx = createScene(app);
 const plan = loadPlan();
 const layers = new LayerMeshes(ctx.root);
-// Until the toolbar exists, peel and explode can be tried via ?explode=80&extPeel=1&intPeel=0.
+// Peel and explode come from URL parameters, e.g. ?explode=80&extPeel=1&intPeel=0.
 const q = new URLSearchParams(location.search);
 function num(k: string): number {
   return Number(q.get(k) ?? 0) || 0;
