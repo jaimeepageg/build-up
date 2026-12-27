@@ -1,8 +1,8 @@
 import {type Vec2, lerp} from '../geom2d/vec';
 import {AREA_EPS, area, convexIntersection} from '../geom2d/polygon';
-import {incidentWalls, nodePos, otherNode} from '../model/plan';
+import {nodePos, otherNode} from '../model/plan';
 import {zoneThicknesses} from '../model/zones';
-import type {NodeId, Plan, WallId} from '../model/types';
+import type {NodeId, Plan, Wall, WallId} from '../model/types';
 import {type WallFrame, extRightOfOutgoing, outgoing} from './frame';
 import {type JoinEnd, joinPair} from './join';
 import {choosePrimary} from './junction';
@@ -30,9 +30,22 @@ export interface Chain {
 }
 
 export function findChains(plan: Plan): Chain[] {
-  const deg = (n: NodeId) => incidentWalls(plan, n).length;
+  // The walls at each node in ascending id, as incidentWalls lists them, built once per call rather
+  // than scanning every wall at every step of every walk.
+  const atNode = new Map<NodeId, Wall[]>();
+  for (const w of [...plan.walls.values()].sort((p, q) => p.id - q.id)) {
+    for (const n of w.a === w.b ? [w.a] : [w.a, w.b]) {
+      const list = atNode.get(n);
+      if (list) {
+        list.push(w);
+      } else {
+        atNode.set(n, [w]);
+      }
+    }
+  }
+  const deg = (n: NodeId) => atNode.get(n)?.length ?? 0;
   // Only called at degree-2 nodes, so the other wall exists.
-  const across = (n: NodeId, from: WallId) => incidentWalls(plan, n).find(w => w.id !== from)!;
+  const across = (n: NodeId, from: WallId) => atNode.get(n)!.find(w => w.id !== from)!;
   const visited = new Set<WallId>();
   const chains: Chain[] = [];
   // Every id looked up below comes from plan.walls, directly or through chain.walls.
