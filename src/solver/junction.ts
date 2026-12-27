@@ -27,13 +27,13 @@ export function solveJunction(
   } else if (fs.length === 2) {
     joinTwo(plan, j, fs[0], fs[1], node, nodeId, opts);
   } else if (fs.length > 2) {
-    const [T1, T2] = chooseThroughPair(fs, nodeId);
-    joinTwo(plan, j, T1, T2, node, nodeId, opts);
+    const [t1, t2] = chooseThroughPair(fs, nodeId);
+    joinTwo(plan, j, t1, t2, node, nodeId, opts);
     for (const st of fs) {
-      if (st === T1 || st === T2) {
+      if (st === t1 || st === t2) {
         continue;
       }
-      j.cuts.set(st.wall.id, uniformCuts(stemCut(T1, T2, st, node, nodeId)));
+      j.cuts.set(st.wall.id, uniformCuts(stemCut(t1, t2, st, node, nodeId)));
     }
     if (fs.length > 3) {
       j.flags.push({
@@ -53,30 +53,30 @@ export function solveJunction(
 function joinTwo(
   plan: Plan,
   j: NodeJunction,
-  A: WallFrame,
-  B: WallFrame,
+  frameA: WallFrame,
+  frameB: WallFrame,
   node: Vec2,
   nodeId: NodeId,
   opts: SolveOptions,
 ) {
-  const ends = orientPair(A, B, nodeId);
+  const ends = orientPair(frameA, frameB, nodeId);
   if (!ends) {
-    j.cuts.set(A.wall.id, uniformCuts([[freeEndCut(node, outgoing(A, nodeId))]]));
-    j.cuts.set(B.wall.id, uniformCuts([[freeEndCut(node, outgoing(B, nodeId))]]));
+    j.cuts.set(frameA.wall.id, uniformCuts([[freeEndCut(node, outgoing(frameA, nodeId))]]));
+    j.cuts.set(frameB.wall.id, uniformCuts([[freeEndCut(node, outgoing(frameB, nodeId))]]));
     j.flags.push({
       kind: 'sides-disagree',
       severity: 'error',
       at: node,
       nodeId,
-      wallIds: [A.wall.id, B.wall.id],
+      wallIds: [frameA.wall.id, frameB.wall.id],
       message: 'exterior sides disagree, flip one',
     });
     return;
   }
-  j.primary = choosePrimary(plan, nodeId, A, B);
+  j.primary = choosePrimary(plan, nodeId, frameA, frameB);
   const r = joinPair(ends[0], ends[1], node, opts, j.primary);
-  j.cuts.set(A.wall.id, r.a);
-  j.cuts.set(B.wall.id, r.b);
+  j.cuts.set(frameA.wall.id, r.a);
+  j.cuts.set(frameB.wall.id, r.b);
   j.flags.push(...r.flags.map(f => ({...f, nodeId})));
 }
 
@@ -94,7 +94,7 @@ export function chooseThroughPair(fs: WallFrame[], nodeId: NodeId): [WallFrame, 
       return [ext[0], ext[1]];
     }
   }
-  const pairs: {p: [WallFrame, WallFrame]; dev: number; ids: number}[] = [];
+  const pairs: Array<{p: [WallFrame, WallFrame]; dev: number; ids: number}> = [];
   for (let i = 0; i < fs.length; i++) {
     for (let k = i + 1; k < fs.length; k++) {
       const c = Math.max(-1, Math.min(1, dot(outgoing(fs[i], nodeId), outgoing(fs[k], nodeId))));
@@ -118,8 +118,8 @@ export function chooseThroughPair(fs: WallFrame[], nodeId: NodeId): [WallFrame, 
  * if it bends away it is their union, split into two disjoint convex regions.
  */
 export function stemCut(
-  T1: WallFrame,
-  T2: WallFrame,
+  t1: WallFrame,
+  t2: WallFrame,
   stem: WallFrame,
   node: Vec2,
   nodeId: NodeId,
@@ -127,28 +127,28 @@ export function stemCut(
   const us = outgoing(stem, nodeId);
   const ang = (d: Vec2) => Math.atan2(d.y, d.x);
   const mod = (x: number) => ((x % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-  const a1 = ang(outgoing(T1, nodeId));
-  const d12 = mod(ang(outgoing(T2, nodeId)) - a1);
+  const a1 = ang(outgoing(t1, nodeId));
+  const d12 = mod(ang(outgoing(t2, nodeId)) - a1);
   const d1s = mod(ang(us) - a1);
   // The stem sits in the angular sector between T1 and T2. Deciding each wall's side from that
   // sector (not from the stem's direction) stays correct when the stem is collinear with one of them.
-  const sectorIsCCWFromT1 = d1s < d12;
-  const stemSide = sectorIsCCWFromT1 ? d12 : 2 * Math.PI - d12;
-  const faceHalf = (T: WallFrame, sectorLeft: boolean): HalfPlane => {
-    const ut = outgoing(T, nodeId);
-    const onExterior = sectorLeft !== extRightOfOutgoing(T.wall, nodeId);
-    const face = boundaryLine(T, onExterior ? 0 : 8);
+  const sectorIsCcwFromT1 = d1s < d12;
+  const stemSide = sectorIsCcwFromT1 ? d12 : 2 * Math.PI - d12;
+  const faceHalf = (t: WallFrame, sectorLeft: boolean): HalfPlane => {
+    const ut = outgoing(t, nodeId);
+    const onExterior = sectorLeft !== extRightOfOutgoing(t.wall, nodeId);
+    const face = boundaryLine(t, onExterior ? 0 : 8);
     return halfPlaneFacing(face, sectorLeft ? perpLeft(ut) : perpRight(ut));
   };
-  const H1 = faceHalf(T1, sectorIsCCWFromT1);
-  const H2 = faceHalf(T2, !sectorIsCCWFromT1);
+  const h1 = faceHalf(t1, sectorIsCcwFromT1);
+  const h2 = faceHalf(t2, !sectorIsCcwFromT1);
   const back = freeEndCut(node, us);
   if (stemSide <= Math.PI + 1e-9) {
-    return [[H1, H2, back]];
+    return [[h1, h2, back]];
   }
   return [
-    [H1, back],
-    [H2, complement(H1), back],
+    [h1, back],
+    [h2, complement(h1), back],
   ];
 }
 
@@ -156,34 +156,43 @@ export function stemCut(
  * Join ends for two walls at a node, mirroring a symmetric wall if that makes the exterior sides
  * agree. Null when the sides disagree and neither wall can be mirrored.
  */
-export function orientPair(A: WallFrame, B: WallFrame, nodeId: NodeId): [JoinEnd, JoinEnd] | null {
+export function orientPair(
+  frameA: WallFrame,
+  frameB: WallFrame,
+  nodeId: NodeId,
+): [JoinEnd, JoinEnd] | null {
   const end = (f: WallFrame, mirrored: boolean): JoinEnd => ({
     frame: f,
     uOut: outgoing(f, nodeId),
     mirrored,
   });
-  if (sidesAgree(A.wall, B.wall, nodeId)) {
-    return [end(A, false), end(B, false)];
+  if (sidesAgree(frameA.wall, frameB.wall, nodeId)) {
+    return [end(frameA, false), end(frameB, false)];
   }
-  if (isSymmetric(B.buildUp)) {
-    return [end(A, false), end(B, true)];
+  if (isSymmetric(frameB.buildUp)) {
+    return [end(frameA, false), end(frameB, true)];
   }
-  if (isSymmetric(A.buildUp)) {
-    return [end(A, true), end(B, false)];
+  if (isSymmetric(frameA.buildUp)) {
+    return [end(frameA, true), end(frameB, false)];
   }
   return null;
 }
 
 /** Which wall's structure runs through: override, else the thicker structure, else the lower id. */
-export function choosePrimary(plan: Plan, nodeId: NodeId, A: WallFrame, B: WallFrame): WallId {
+export function choosePrimary(
+  plan: Plan,
+  nodeId: NodeId,
+  frameA: WallFrame,
+  frameB: WallFrame,
+): WallId {
   const o = plan.primaryOverride.get(nodeId);
-  if (o === A.wall.id || o === B.wall.id) {
+  if (o === frameA.wall.id || o === frameB.wall.id) {
     return o;
   }
-  const ta = zoneThicknesses(A.buildUp)[STRUCTURE_ZONE];
-  const tb = zoneThicknesses(B.buildUp)[STRUCTURE_ZONE];
+  const ta = zoneThicknesses(frameA.buildUp)[STRUCTURE_ZONE];
+  const tb = zoneThicknesses(frameB.buildUp)[STRUCTURE_ZONE];
   if (ta !== tb) {
-    return ta > tb ? A.wall.id : B.wall.id;
+    return ta > tb ? frameA.wall.id : frameB.wall.id;
   }
-  return Math.min(A.wall.id, B.wall.id);
+  return Math.min(frameA.wall.id, frameB.wall.id);
 }

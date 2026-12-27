@@ -17,4 +17,6 @@ export function intersectLines(a: Line, b: Line): Vec2 | null {
   return add(a.p, scale(a.d, t));
 }
 
-export const lineThrough = (p: Vec2, q: Vec2): Line => ({p, d: norm(sub(q, p))});
+export function lineThrough(p: Vec2, q: Vec2): Line {
+  return {p, d: norm(sub(q, p))};
+}

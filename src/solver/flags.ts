@@ -12,23 +12,23 @@ export function detectCrossings(plan: Plan, frames: Map<WallId, WallFrame | null
   const flags: Flag[] = [];
   for (let i = 0; i < fs.length; i++) {
     for (let j = i + 1; j < fs.length; j++) {
-      const A = fs[i];
-      const B = fs[j];
+      const frameA = fs[i];
+      const frameB = fs[j];
       if (
-        A.wall.a === B.wall.a ||
-        A.wall.a === B.wall.b ||
-        A.wall.b === B.wall.a ||
-        A.wall.b === B.wall.b
+        frameA.wall.a === frameB.wall.a ||
+        frameA.wall.a === frameB.wall.b ||
+        frameA.wall.b === frameB.wall.a ||
+        frameA.wall.b === frameB.wall.b
       ) {
         continue;
       }
-      const x = segmentsIntersect(A.a, A.b, B.a, B.b);
+      const x = segmentsIntersect(frameA.a, frameA.b, frameB.a, frameB.b);
       if (x) {
         flags.push({
           kind: 'crossing',
           severity: 'error',
           at: x,
-          wallIds: [A.wall.id, B.wall.id],
+          wallIds: [frameA.wall.id, frameB.wall.id],
           message: 'walls cross without a junction',
         });
       }
@@ -45,7 +45,7 @@ const OVERLAP_MM2 = 1;
  * unless an existing error flag already names both walls.
  */
 export function detectOverlaps(sol: Solution): Flag[] {
-  const ps: {w: WallId; poly: Vec2[]; box: ReturnType<typeof aabb>}[] = [];
+  const ps: Array<{w: WallId; poly: Vec2[]; box: ReturnType<typeof aabb>}> = [];
   for (const ws of [...sol.walls.values()].sort((a, b) => a.wallId - b.wallId)) {
     for (const zone of ws.zones) {
       for (const poly of zone) {
@@ -60,20 +60,20 @@ export function detectOverlaps(sol: Solution): Flag[] {
   const out: Flag[] = [];
   for (let i = 0; i < ps.length; i++) {
     for (let j = i + 1; j < ps.length; j++) {
-      const P = ps[i];
-      const Q = ps[j];
+      const pieceP = ps[i];
+      const pieceQ = ps[j];
       if (
-        P.box.maxX < Q.box.minX ||
-        Q.box.maxX < P.box.minX ||
-        P.box.maxY < Q.box.minY ||
-        Q.box.maxY < P.box.minY
+        pieceP.box.maxX < pieceQ.box.minX ||
+        pieceQ.box.maxX < pieceP.box.minX ||
+        pieceP.box.maxY < pieceQ.box.minY ||
+        pieceQ.box.maxY < pieceP.box.minY
       ) {
         continue;
       }
-      if (covered(P.w, Q.w, out)) {
+      if (covered(pieceP.w, pieceQ.w, out)) {
         continue;
       }
-      const x = convexIntersection(P.poly, Q.poly);
+      const x = convexIntersection(pieceP.poly, pieceQ.poly);
       if (Math.abs(area(x)) <= OVERLAP_MM2) {
         continue;
       }
@@ -85,8 +85,8 @@ export function detectOverlaps(sol: Solution): Flag[] {
         kind: 'overlap',
         severity: 'error',
         at,
-        wallIds: P.w === Q.w ? [P.w] : [P.w, Q.w],
-        message: P.w === Q.w ? 'layers of this wall overlap' : 'walls overlap here',
+        wallIds: pieceP.w === pieceQ.w ? [pieceP.w] : [pieceP.w, pieceQ.w],
+        message: pieceP.w === pieceQ.w ? 'layers of this wall overlap' : 'walls overlap here',
       });
     }
   }

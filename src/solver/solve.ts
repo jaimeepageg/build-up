@@ -5,12 +5,14 @@ import {findChains, resolveChain} from './chains';
 import {detectCrossings, detectOverlaps} from './flags';
 import type {Flag, Solution, SolveOptions} from './types';
 
-const emptySolution = (): Solution => ({
-  walls: new Map(),
-  junctions: new Map(),
-  chainFlags: new Map(),
-  flags: [],
-});
+function emptySolution(): Solution {
+  return {
+    walls: new Map(),
+    junctions: new Map(),
+    chainFlags: new Map(),
+    flags: [],
+  };
+}
 
 export function solveAll(plan: Plan, opts: SolveOptions = {}): Solution {
   return solveWalls(plan, new Set(plan.walls.keys()), emptySolution(), opts);
@@ -84,7 +86,9 @@ export function solveWalls(
   return sol;
 }
 
-const flagKey = (f: Flag) =>
-  `${f.kind}|${f.wallIds.join(',')}|${f.at.x.toFixed(6)}|${f.at.y.toFixed(6)}`;
-const sortFlags = (fs: Flag[]) =>
-  [...fs].sort((a, b) => (flagKey(a) < flagKey(b) ? -1 : flagKey(a) > flagKey(b) ? 1 : 0));
+function flagKey(f: Flag) {
+  return `${f.kind}|${f.wallIds.join(',')}|${f.at.x.toFixed(6)}|${f.at.y.toFixed(6)}`;
+}
+function sortFlags(fs: Flag[]) {
+  return [...fs].sort((a, b) => (flagKey(a) < flagKey(b) ? -1 : flagKey(a) > flagKey(b) ? 1 : 0));
+}

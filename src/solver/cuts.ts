@@ -6,8 +6,9 @@ import {type Line, intersectLines, lineThrough} from '../geom2d/line';
 import {LEN_EPS} from '../geom2d/polygon';
 
 /** Square end through the node. */
-export const freeEndCut = (node: Vec2, uOut: Vec2): HalfPlane =>
-  halfPlaneFacing({p: node, d: perpLeft(uOut)}, uOut);
+export function freeEndCut(node: Vec2, uOut: Vec2): HalfPlane {
+  return halfPlaneFacing({p: node, d: perpLeft(uOut)}, uOut);
+}
 
 /** Cut along the bisector of the two outgoing directions (perpendicular when they are opposite). */
 export function bisectorCut(node: Vec2, uA: Vec2, uB: Vec2, uSelf: Vec2): HalfPlane {
@@ -31,8 +32,8 @@ export function mitreCut(pOut: Vec2, pIn: Vec2, uSelf: Vec2): HalfPlane {
  * Together they fill exactly the region a mitre would.
  */
 export function buttCuts(
-  P: JoinEnd,
-  S: JoinEnd,
+  primary: JoinEnd,
+  secondary: JoinEnd,
   z: number,
 ): {primary: HalfPlane; secondary: HalfPlane} {
   const pick = (self: JoinEnd, other: JoinEnd, farther: boolean): Line => {
@@ -62,7 +63,7 @@ export function buttCuts(
     return best;
   };
   return {
-    primary: halfPlaneFacing(pick(P, S, true), P.uOut),
-    secondary: halfPlaneFacing(pick(S, P, false), S.uOut),
+    primary: halfPlaneFacing(pick(primary, secondary, true), primary.uOut),
+    secondary: halfPlaneFacing(pick(secondary, primary, false), secondary.uOut),
   };
 }

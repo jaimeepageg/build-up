@@ -12,7 +12,7 @@ export function zoneThicknesses(b: BuildUp): number[] {
  */
 export function zoneOffsets(b: BuildUp): number[] {
   const t = zoneThicknesses(b);
-  const o = new Array<number>(9).fill(0);
+  const o = Array.from({length: 9}, () => 0);
   for (let k = STRUCTURE_ZONE - 1; k >= 0; k--) {
     o[k] = o[k + 1] + t[k];
   }

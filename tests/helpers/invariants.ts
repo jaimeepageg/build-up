@@ -12,9 +12,11 @@ export interface PieceRef {
 export function allPieces(sol: Solution): PieceRef[] {
   const out: PieceRef[] = [];
   for (const w of [...sol.walls.values()].sort((a, b) => a.wallId - b.wallId)) {
-    w.zones.forEach((polys, zone) =>
-      polys.forEach(poly => out.push({wallId: w.wallId, zone, poly})),
-    );
+    w.zones.forEach((polys, zone) => {
+      polys.forEach(poly => {
+        out.push({wallId: w.wallId, zone, poly});
+      });
+    });
   }
   return out;
 }
@@ -31,10 +33,10 @@ export function assertConvex(sol: Solution): void {
 }
 
 /** Every pair of pieces (any walls, any zones) overlapping by more than 1 mm². */
-export function overlappingPairs(sol: Solution): [string, string, number][] {
+export function overlappingPairs(sol: Solution): Array<[string, string, number]> {
   const ps = allPieces(sol);
   const boxes = ps.map(p => aabb(p.poly));
-  const out: [string, string, number][] = [];
+  const out: Array<[string, string, number]> = [];
   for (let i = 0; i < ps.length; i++) {
     for (let j = i + 1; j < ps.length; j++) {
       const a = boxes[i];
@@ -88,11 +90,11 @@ export function sharesEdge(p: Vec2[], q: Vec2[], minLen = 0.5): boolean {
     const a = p[i];
     const b = p[(i + 1) % p.length];
     const d = sub(b, a);
-    const L = len(d);
-    if (L < 1e-9) {
+    const edgeLen = len(d);
+    if (edgeLen < 1e-9) {
       continue;
     }
-    const u = {x: d.x / L, y: d.y / L};
+    const u = {x: d.x / edgeLen, y: d.y / edgeLen};
     for (let j = 0; j < q.length; j++) {
       const c = q[j];
       const e = q[(j + 1) % q.length];
@@ -102,7 +104,7 @@ export function sharesEdge(p: Vec2[], q: Vec2[], minLen = 0.5): boolean {
       const t0 = dot(u, sub(c, a));
       const t1 = dot(u, sub(e, a));
       const lo = Math.max(0, Math.min(t0, t1));
-      const hi = Math.min(L, Math.max(t0, t1));
+      const hi = Math.min(edgeLen, Math.max(t0, t1));
       if (hi - lo >= minLen) {
         return true;
       }
@@ -111,4 +113,6 @@ export function sharesEdge(p: Vec2[], q: Vec2[], minLen = 0.5): boolean {
   return false;
 }
 
-export const errorFlags = (sol: Solution) => sol.flags.filter(f => f.severity === 'error');
+export function errorFlags(sol: Solution) {
+  return sol.flags.filter(f => f.severity === 'error');
+}

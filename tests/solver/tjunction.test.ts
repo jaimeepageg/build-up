@@ -8,8 +8,8 @@ import {
 } from '../helpers/invariants';
 
 // South external wall in two halves (CCW, exterior south) with a partition going north at x=5000.
-const tPlan = () =>
-  makePlan(
+function tPlan() {
+  return makePlan(
     [
       [0, 0],
       [5000, 0],
@@ -22,6 +22,7 @@ const tPlan = () =>
       [2, 4, 'partition-89'],
     ],
   );
+}
 
 // "Which layer runs through" at a T: the envelope does, so its airtight layer stays unbroken.
 test('T: the external wall runs through; its airtight layer is continuous across the node', () => {

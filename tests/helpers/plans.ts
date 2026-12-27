@@ -2,8 +2,8 @@ import type {Plan} from '../../src/model/types';
 
 /** Build a plan from coordinates. Node ids = index+1, wall ids = index+1. */
 export function makePlan(
-  nodes: [number, number][],
-  walls: [number, number, string, boolean?][],
+  nodes: Array<[number, number]>,
+  walls: Array<[number, number, string, boolean?]>,
 ): Plan {
   const plan: Plan = {
     nodes: new Map(),
@@ -12,17 +12,19 @@ export function makePlan(
     wallHeight: 2700,
     nextId: 1,
   };
-  nodes.forEach(([x, y], i) => plan.nodes.set(i + 1, {id: i + 1, x, y}));
-  walls.forEach(([a, b, buildUp, flip], i) =>
-    plan.walls.set(i + 1, {id: i + 1, a, b, buildUp, flip: !!flip}),
-  );
+  nodes.forEach(([x, y], i) => {
+    plan.nodes.set(i + 1, {id: i + 1, x, y});
+  });
+  walls.forEach(([a, b, buildUp, flip], i) => {
+    plan.walls.set(i + 1, {id: i + 1, a, b, buildUp, flip: !!flip});
+  });
   plan.nextId = Math.max(nodes.length, walls.length) + 1;
   return plan;
 }
 
 /** Counter-clockwise rectangle from (0,0); flip=false puts every exterior outside. */
-export const rect = (w: number, h: number, buildUp: string) =>
-  makePlan(
+export function rect(w: number, h: number, buildUp: string) {
+  return makePlan(
     [
       [0, 0],
       [w, 0],
@@ -36,6 +38,7 @@ export const rect = (w: number, h: number, buildUp: string) =>
       [4, 1, buildUp],
     ],
   );
+}
 
 /**
  * Two walls meeting at (0,0). Wall 1 runs (-5000,0)→(0,0), wall 2 runs (0,0)→5000·(cos φ, sin φ)
@@ -60,7 +63,7 @@ export function corner(angleDeg: number, buA: string, buB: string): Plan {
  * A closed CCW house with a bay like the sample house: wall 3 is the bay front, of length `front`;
  * walls 2 and 4 are 45° sides of depth 600. bayPlan(1800) has the sample house's bay.
  */
-export const bayPlan = (front: number) => {
+export function bayPlan(front: number) {
   const x0 = 3500;
   const d = 600;
   const x1 = x0 + d;
@@ -89,4 +92,4 @@ export const bayPlan = (front: number) => {
       [8, 1, 'tf140-larch'],
     ],
   );
-};
+}

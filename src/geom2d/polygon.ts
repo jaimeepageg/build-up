@@ -16,7 +16,9 @@ export function area(poly: Vec2[]): number {
   return s / 2;
 }
 
-export const ensureCCW = (poly: Vec2[]): Vec2[] => (area(poly) < 0 ? [...poly].reverse() : poly);
+export function ensureCcw(poly: Vec2[]): Vec2[] {
+  return area(poly) < 0 ? [...poly].reverse() : poly;
+}
 
 export function isConvex(poly: Vec2[], eps = 1e-6): boolean {
   if (poly.length < 3) {
@@ -43,7 +45,7 @@ export function isConvex(poly: Vec2[], eps = 1e-6): boolean {
 
 /** Intersection of two convex polygons: a clipped by every edge of b. */
 export function convexIntersection(a: Vec2[], b: Vec2[]): Vec2[] {
-  const bb = ensureCCW(b);
+  const bb = ensureCcw(b);
   let out = a;
   for (let i = 0; i < bb.length && out.length; i++) {
     const p = bb[i];

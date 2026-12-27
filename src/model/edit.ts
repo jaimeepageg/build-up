@@ -70,15 +70,15 @@ export function splitWall(plan: Plan, wallId: WallId, p: Vec2): NodeId {
   const a = nodePos(plan, w.a);
   const b = nodePos(plan, w.b);
   const ab = sub(b, a);
-  const L = len(ab);
-  if (L < SPLIT_END_TOL) {
+  const abLen = len(ab);
+  if (abLen < SPLIT_END_TOL) {
     return w.a;
   }
-  const t = dot(sub(p, a), ab) / (L * L);
-  if (t * L <= SPLIT_END_TOL) {
+  const t = dot(sub(p, a), ab) / (abLen * abLen);
+  if (t * abLen <= SPLIT_END_TOL) {
     return w.a;
   }
-  if ((1 - t) * L <= SPLIT_END_TOL) {
+  if ((1 - t) * abLen <= SPLIT_END_TOL) {
     return w.b;
   }
   const n = addNode(plan, lerp(a, b, t));
@@ -149,8 +149,9 @@ export function swapPrimary(plan: Plan, nodeId: NodeId, currentPrimary: WallId):
 }
 
 /** Travelling out of nodeId along the wall, is the exterior on the right? */
-export const extRightOfOutgoing = (wall: Wall, nodeId: NodeId): boolean =>
-  (nodeId === wall.a) !== wall.flip;
+export function extRightOfOutgoing(wall: Wall, nodeId: NodeId): boolean {
+  return (nodeId === wall.a) !== wall.flip;
+}
 
 /**
  * The flip for a new wall whose `a` is nodeId, so its exterior agrees with `continuesFrom`.

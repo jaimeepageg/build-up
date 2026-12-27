@@ -16,7 +16,7 @@ export const MATERIALS: Record<MaterialId, {name: string; color: number; hatch: 
 // well under 1 mm; this is a display compromise, not a construction claim.
 const MEMBRANE = 2;
 
-const tf140Larch: BuildUp = {
+const TF140_LARCH: BuildUp = {
   id: 'tf140-larch',
   name: 'TF-140 larch',
   reference: 'structure-outer',
@@ -32,14 +32,14 @@ const tf140Larch: BuildUp = {
   ],
 };
 
-const tf200Larch: BuildUp = {
-  ...tf140Larch,
+const TF200_LARCH: BuildUp = {
+  ...TF140_LARCH,
   id: 'tf200-larch',
   name: 'TF-200 larch',
-  layers: tf140Larch.layers.map(l => (l.fn === 'structure' ? {...l, thickness: 200} : l)),
+  layers: TF140_LARCH.layers.map(l => (l.fn === 'structure' ? {...l, thickness: 200} : l)),
 };
 
-const tf140Render: BuildUp = {
+const TF140_RENDER: BuildUp = {
   id: 'tf140-render',
   name: 'TF-140 render',
   reference: 'structure-outer',
@@ -53,7 +53,7 @@ const tf140Render: BuildUp = {
   ],
 };
 
-const partition89: BuildUp = {
+const PARTITION_89: BuildUp = {
   id: 'partition-89',
   name: 'Partition 89',
   reference: 'structure-centre',
@@ -64,7 +64,7 @@ const partition89: BuildUp = {
   ],
 };
 
-export const BUILDUPS: BuildUp[] = [tf140Larch, tf200Larch, tf140Render, partition89];
+export const BUILDUPS: BuildUp[] = [TF140_LARCH, TF200_LARCH, TF140_RENDER, PARTITION_89];
 
 export function getBuildUp(id: string): BuildUp {
   const b = BUILDUPS.find(x => x.id === id);
@@ -90,8 +90,9 @@ export function validateBuildUp(b: BuildUp): string[] {
   return errors;
 }
 
-export const isExternal = (b: BuildUp): boolean =>
-  b.layers.some(l => l.fn === 'weather' || l.fn === 'sheathing');
+export function isExternal(b: BuildUp): boolean {
+  return b.layers.some(l => l.fn === 'weather' || l.fn === 'sheathing');
+}
 
 export function isSymmetric(b: BuildUp): boolean {
   if (b.reference !== 'structure-centre') {

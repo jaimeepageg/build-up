@@ -1,6 +1,6 @@
 import {type Vec2, add, scale} from '../geom2d/vec';
 import {clipConvex} from '../geom2d/halfplane';
-import {AREA_EPS, area, ensureCCW} from '../geom2d/polygon';
+import {AREA_EPS, area, ensureCcw} from '../geom2d/polygon';
 import {zoneThicknesses} from '../model/zones';
 import type {WallFrame} from './frame';
 import {ZONE_COUNT, type ZoneCuts} from './types';
@@ -12,7 +12,7 @@ export function bandPolygon(f: WallFrame, z: number): Vec2[] {
   const b = add(f.b, scale(f.u, ext));
   const o0 = scale(f.nExt, f.offsets[z]);
   const o1 = scale(f.nExt, f.offsets[z + 1]);
-  return ensureCCW([add(a, o0), add(b, o0), add(b, o1), add(a, o1)]);
+  return ensureCcw([add(a, o0), add(b, o0), add(b, o1), add(a, o1)]);
 }
 
 /** Convex pieces of every zone: the band clipped by each region of the cuts at both ends. */
@@ -43,7 +43,7 @@ export function zonePieces(
         }
       }
       if (poly.length && area(poly) >= AREA_EPS) {
-        out.push(ensureCCW(poly));
+        out.push(ensureCcw(poly));
       }
     }
   }

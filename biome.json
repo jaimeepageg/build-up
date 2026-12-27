@@ -41,7 +41,7 @@
         "noParameterAssign": "off",
         "useArrayLiterals": "error",
         "useBlockStatements": "error",
-        "useConsistentArrayType": { "level": "error", "options": { "syntax": "shorthand" } },
+        "useConsistentArrayType": "off",
         "useConsistentTypeDefinitions": { "level": "error", "options": { "style": "interface" } },
         "useConst": "error",
         "useDefaultSwitchClause": "error",

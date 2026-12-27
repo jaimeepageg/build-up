@@ -12,26 +12,28 @@ import type {Solution, SolveOptions} from './types';
  *   D  = D0 plus every wall in any chain containing a wall of D0 (collapse reaches along chains)
  */
 export function dirtyWalls(plan: Plan, movedNodes: NodeId[]): Set<WallId> {
-  const N = new Set<NodeId>();
+  const touchedNodes = new Set<NodeId>();
   for (const n of movedNodes) {
     for (const w of incidentWalls(plan, n)) {
-      N.add(w.a);
-      N.add(w.b);
+      touchedNodes.add(w.a);
+      touchedNodes.add(w.b);
     }
   }
-  const D0 = new Set<WallId>();
-  for (const n of N) {
+  const nearWalls = new Set<WallId>();
+  for (const n of touchedNodes) {
     for (const w of incidentWalls(plan, n)) {
-      D0.add(w.id);
+      nearWalls.add(w.id);
     }
   }
-  const D = new Set(D0);
+  const dirty = new Set(nearWalls);
   for (const chain of findChains(plan)) {
-    if (chain.walls.some(id => D0.has(id))) {
-      chain.walls.forEach(id => D.add(id));
+    if (chain.walls.some(id => nearWalls.has(id))) {
+      chain.walls.forEach(id => {
+        dirty.add(id);
+      });
     }
   }
-  return D;
+  return dirty;
 }
 
 export function solveIncremental(

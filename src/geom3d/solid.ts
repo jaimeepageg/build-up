@@ -1,5 +1,5 @@
 import type {Vec2} from '../geom2d/vec';
-import {ensureCCW} from '../geom2d/polygon';
+import {ensureCcw} from '../geom2d/polygon';
 
 export interface Vec3 {
   x: number;
@@ -7,19 +7,29 @@ export interface Vec3 {
   z: number;
 }
 
-export const add3 = (a: Vec3, b: Vec3): Vec3 => ({x: a.x + b.x, y: a.y + b.y, z: a.z + b.z});
-export const sub3 = (a: Vec3, b: Vec3): Vec3 => ({x: a.x - b.x, y: a.y - b.y, z: a.z - b.z});
-export const scale3 = (a: Vec3, s: number): Vec3 => ({x: a.x * s, y: a.y * s, z: a.z * s});
-export const dot3 = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
-export const cross3 = (a: Vec3, b: Vec3): Vec3 => ({
-  x: a.y * b.z - a.z * b.y,
-  y: a.z * b.x - a.x * b.z,
-  z: a.x * b.y - a.y * b.x,
-});
-export const norm3 = (a: Vec3): Vec3 => {
+export function add3(a: Vec3, b: Vec3): Vec3 {
+  return {x: a.x + b.x, y: a.y + b.y, z: a.z + b.z};
+}
+export function sub3(a: Vec3, b: Vec3): Vec3 {
+  return {x: a.x - b.x, y: a.y - b.y, z: a.z - b.z};
+}
+export function scale3(a: Vec3, s: number): Vec3 {
+  return {x: a.x * s, y: a.y * s, z: a.z * s};
+}
+export function dot3(a: Vec3, b: Vec3): number {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+export function cross3(a: Vec3, b: Vec3): Vec3 {
+  return {
+    x: a.y * b.z - a.z * b.y,
+    y: a.z * b.x - a.x * b.z,
+    z: a.x * b.y - a.y * b.x,
+  };
+}
+export function norm3(a: Vec3): Vec3 {
   const l = Math.hypot(a.x, a.y, a.z);
   return l === 0 ? {x: 0, y: 0, z: 0} : scale3(a, 1 / l);
-};
+}
 
 /** The kept side of a plane is dot3(n, p) <= d. n is unit length. */
 export interface Plane {
@@ -33,7 +43,7 @@ export interface ConvexSolid {
 }
 
 export function prism(poly: Vec2[], z0: number, z1: number): ConvexSolid {
-  const p = ensureCCW(poly);
+  const p = ensureCcw(poly);
   const bottom = p.map(q => ({x: q.x, y: q.y, z: z0})).reverse();
   const top = p.map(q => ({x: q.x, y: q.y, z: z1}));
   const sides = p.map((a, i) => {
@@ -61,8 +71,8 @@ export function volume(s: ConvexSolid): number {
 
 /** Orthonormal basis of a plane with cross3(e1, e2) === n. Deterministic. */
 export function planeBasis(n: Vec3): {e1: Vec3; e2: Vec3} {
-  const Z = {x: 0, y: 0, z: 1};
-  const c = cross3(n, Z);
+  const zAxis = {x: 0, y: 0, z: 1};
+  const c = cross3(n, zAxis);
   const e1 = Math.hypot(c.x, c.y, c.z) < 1e-9 ? {x: 1, y: 0, z: 0} : norm3(c);
   return {e1, e2: cross3(n, e1)};
 }

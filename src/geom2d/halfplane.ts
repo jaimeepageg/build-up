@@ -17,7 +17,9 @@ export function halfPlaneFacing(l: Line, inward: Vec2): HalfPlane {
   return {n, c: dot(n, l.p)};
 }
 
-export const complement = (h: HalfPlane): HalfPlane => ({n: {x: -h.n.x, y: -h.n.y}, c: -h.c});
+export function complement(h: HalfPlane): HalfPlane {
+  return {n: {x: -h.n.x, y: -h.n.y}, c: -h.c};
+}
 
 /** Sutherland–Hodgman clip of a convex polygon by one half-plane. */
 export function clipConvex(poly: Vec2[], h: HalfPlane): Vec2[] {

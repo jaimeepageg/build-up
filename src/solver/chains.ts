@@ -84,7 +84,9 @@ export function findChains(plan: Plan): Chain[] {
         return cw.a === prev.a || cw.a === prev.b ? cw.a : cw.b;
       });
     }
-    chain.walls.forEach(x => visited.add(x));
+    chain.walls.forEach(x => {
+      visited.add(x);
+    });
     chains.push(chain);
   }
   return chains;
@@ -131,9 +133,9 @@ export function resolveChain(
   const thick = (i: number, z: number) => zoneThicknesses(fr[i]!.buildUp)[z] > 0;
   const depth = (i: number) => zoneThicknesses(fr[i]!.buildUp).reduce((a, b) => a + b, 0);
   const alive: number[][] = Array.from({length: ZONE_COUNT}, () =>
-    [...Array(n).keys()].filter(i => fr[i]),
+    Array.from({length: n}, (_, i) => i).filter(i => fr[i]),
   );
-  const current: Map<number, Vec2[][]>[] = [];
+  const current: Array<Map<number, Vec2[][]>> = [];
 
   const computeZone = (z: number) => {
     const out = new Map<number, Vec2[][]>();
@@ -188,7 +190,7 @@ export function resolveChain(
   /** Next (wall index, zone) to collapse, or null when the chain is clean. */
   const findCandidate = (): [number, number] | null => {
     // 1. A layer squeezed to nothing.
-    const empties: [number, number][] = [];
+    const empties: Array<[number, number]> = [];
     for (let z = 0; z < ZONE_COUNT; z++) {
       for (const i of alive[z]) {
         if (canRemove(i, z) && thick(i, z) && current[z].get(i)!.length === 0) {
@@ -202,7 +204,7 @@ export function resolveChain(
     // 2. Overlapping layers of nearby walls: the short wall between (or the shorter of two adjacent
     //    walls) gives up that layer. Only walls shorter than twice their neighbours' combined depth
     //    can be swallowed; anything else is left for the global overlap flag.
-    const ps: {i: number; z: number; poly: Vec2[]}[] = [];
+    const ps: Array<{i: number; z: number; poly: Vec2[]}> = [];
     for (let z = 0; z < ZONE_COUNT; z++) {
       for (const [i, polys] of current[z]) {
         for (const poly of polys) {
@@ -212,18 +214,18 @@ export function resolveChain(
     }
     for (let a = 0; a < ps.length; a++) {
       for (let b = a + 1; b < ps.length; b++) {
-        const X = ps[a];
-        const Y = ps[b];
-        if (X.i === Y.i || !overlaps([X.poly], [Y.poly])) {
+        const pieceA = ps[a];
+        const pieceB = ps[b];
+        if (pieceA.i === pieceB.i || !overlaps([pieceA.poly], [pieceB.poly])) {
           continue;
         }
-        const limit = 2 * (depth(X.i) + depth(Y.i));
-        if (adjacent(X.i, Y.i) || adjacent(Y.i, X.i)) {
+        const limit = 2 * (depth(pieceA.i) + depth(pieceB.i));
+        if (adjacent(pieceA.i, pieceB.i) || adjacent(pieceB.i, pieceA.i)) {
           const opts2 = (
             [
-              [X.i, X.z],
-              [Y.i, Y.z],
-            ] as [number, number][]
+              [pieceA.i, pieceA.z],
+              [pieceB.i, pieceB.z],
+            ] as Array<[number, number]>
           )
             .filter(([i, z]) => canRemove(i, z) && fr[i]!.len < limit)
             .sort((p, q) => shorter(p[0], q[0]));
@@ -231,15 +233,15 @@ export function resolveChain(
             return opts2[0];
           }
         } else {
-          const mids = between(X.i, Y.i)
+          const mids = between(pieceA.i, pieceB.i)
             .filter(k => fr[k] && fr[k]!.len < limit)
             .sort(shorter);
           for (const k of mids) {
-            if (canRemove(k, X.z)) {
-              return [k, X.z];
+            if (canRemove(k, pieceA.z)) {
+              return [k, pieceA.z];
             }
-            if (canRemove(k, Y.z)) {
-              return [k, Y.z];
+            if (canRemove(k, pieceB.z)) {
+              return [k, pieceB.z];
             }
           }
         }
@@ -302,7 +304,7 @@ function virtualJoin(
   fj: WallFrame,
   nj: NodeId,
   opts: SolveOptions,
-) {
+): {ci: ZoneCuts; cj: ZoneCuts; flags: Flag[]} {
   const node = lerp(nodePos(plan, ni), nodePos(plan, nj), 0.5);
   const ui = outgoing(fi, ni);
   const uj = outgoing(fj, nj);
@@ -315,11 +317,11 @@ function virtualJoin(
     } else if (isSymmetric(fi.buildUp)) {
       ei = {...ei, mirrored: true};
     } else {
-      const cap = (f: WallFrame, u: Vec2): ZoneCuts =>
+      const cap = (u: Vec2): ZoneCuts =>
         Array.from({length: ZONE_COUNT}, () => [[freeEndCut(node, u)]]);
       return {
-        ci: cap(fi, ui),
-        cj: cap(fj, uj),
+        ci: cap(ui),
+        cj: cap(uj),
         flags: [
           {
             kind: 'sides-disagree',
@@ -327,7 +329,7 @@ function virtualJoin(
             at: node,
             wallIds: [fi.wall.id, fj.wall.id],
             message: 'exterior sides disagree, flip one',
-          } as Flag,
+          },
         ],
       };
     }

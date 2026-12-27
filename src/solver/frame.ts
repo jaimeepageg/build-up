@@ -32,8 +32,8 @@ export function wallFrame(plan: Plan, wallId: WallId): WallFrame | null {
   }
   const a = nodePos(plan, wall.a);
   const b = nodePos(plan, wall.b);
-  const L = len(sub(b, a));
-  if (L < MIN_WALL_LEN) {
+  const wallLen = len(sub(b, a));
+  if (wallLen < MIN_WALL_LEN) {
     return null;
   }
   const u = norm(sub(b, a));
@@ -44,7 +44,7 @@ export function wallFrame(plan: Plan, wallId: WallId): WallFrame | null {
     b,
     u,
     nExt: wall.flip ? perpLeft(u) : perpRight(u),
-    len: L,
+    len: wallLen,
     offsets: zoneOffsets(buildUp),
     buildUp,
   };
@@ -61,13 +61,16 @@ export function boundaryLine(f: WallFrame, k: number, mirrored = false): Line {
 }
 
 /** The exterior normal as the solver sees it: flipped for a mirrored (symmetric) wall. */
-export const effectiveNormal = (f: WallFrame, mirrored: boolean): Vec2 =>
-  mirrored ? scale(f.nExt, -1) : f.nExt;
+export function effectiveNormal(f: WallFrame, mirrored: boolean): Vec2 {
+  return mirrored ? scale(f.nExt, -1) : f.nExt;
+}
 
 /** Unit direction from the node into the wall's body. */
-export const outgoing = (f: WallFrame, nodeId: NodeId): Vec2 =>
-  nodeId === f.wall.a ? f.u : scale(f.u, -1);
+export function outgoing(f: WallFrame, nodeId: NodeId): Vec2 {
+  return nodeId === f.wall.a ? f.u : scale(f.u, -1);
+}
 
 /** Both walls put their exterior on the same side at this node. */
-export const sidesAgree = (wA: Wall, wB: Wall, nodeId: NodeId): boolean =>
-  extRightOfOutgoing(wA, nodeId) !== extRightOfOutgoing(wB, nodeId);
+export function sidesAgree(wA: Wall, wB: Wall, nodeId: NodeId): boolean {
+  return extRightOfOutgoing(wA, nodeId) !== extRightOfOutgoing(wB, nodeId);
+}

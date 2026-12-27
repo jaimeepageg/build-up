@@ -25,22 +25,28 @@ const STRAIGHT_DIFF_DEG = 15;
 const BUTT_MIN_DEG = 30;
 const BUTT_MAX_DEG = 150;
 
-export const endLine = (e: JoinEnd, k: number): Line => boundaryLine(e.frame, k, e.mirrored);
+export function endLine(e: JoinEnd, k: number): Line {
+  return boundaryLine(e.frame, k, e.mirrored);
+}
 /** Boundary offset along the end's effective exterior normal (unchanged by mirroring, see boundaryLine). */
-const endOffset = (e: JoinEnd, k: number) => e.frame.offsets[k];
+function endOffset(e: JoinEnd, k: number) {
+  return e.frame.offsets[k];
+}
 /** Actual zone index for an effective zone index: mirroring a symmetric wall swaps its two finishes. */
-export const actualZone = (e: JoinEnd, z: number) =>
-  !e.mirrored ? z : z === 0 ? ZONE_COUNT - 1 : z === ZONE_COUNT - 1 ? 0 : z;
-export const endThickness = (e: JoinEnd, z: number) =>
-  zoneThicknesses(e.frame.buildUp)[actualZone(e, z)];
+export function actualZone(e: JoinEnd, z: number) {
+  return !e.mirrored ? z : z === 0 ? ZONE_COUNT - 1 : z === ZONE_COUNT - 1 ? 0 : z;
+}
+export function endThickness(e: JoinEnd, z: number) {
+  return zoneThicknesses(e.frame.buildUp)[actualZone(e, z)];
+}
 
 /**
  * The degree-2 join rule (spec §6.5), reused for T-junction through pairs and for collapse joins.
  * Returned cuts are indexed by each wall's actual zone.
  */
 export function joinPair(
-  A: JoinEnd,
-  B: JoinEnd,
+  endA: JoinEnd,
+  endB: JoinEnd,
   node: Vec2,
   opts: SolveOptions,
   primary: WallId | null,
@@ -51,14 +57,14 @@ export function joinPair(
   const set = (e: JoinEnd, out: ZoneCuts, z: number, h: ReturnType<typeof freeEndCut>) => {
     out[actualZone(e, z)] = [[h]];
   };
-  const wallIds = [A.frame.wall.id, B.frame.wall.id];
-  const theta = (Math.acos(Math.max(-1, Math.min(1, dot(A.uOut, B.uOut)))) * 180) / Math.PI;
-  const same = A.frame.wall.buildUp === B.frame.wall.buildUp;
+  const wallIds = [endA.frame.wall.id, endB.frame.wall.id];
+  const theta = (Math.acos(Math.max(-1, Math.min(1, dot(endA.uOut, endB.uOut)))) * 180) / Math.PI;
+  const same = endA.frame.wall.buildUp === endB.frame.wall.buildUp;
 
   if (theta < FOLD_BACK_DEG) {
     for (let z = 0; z < ZONE_COUNT; z++) {
-      set(A, a, z, freeEndCut(node, A.uOut));
-      set(B, b, z, freeEndCut(node, B.uOut));
+      set(endA, a, z, freeEndCut(node, endA.uOut));
+      set(endB, b, z, freeEndCut(node, endB.uOut));
     }
     flags.push({
       kind: 'fold-back',
@@ -72,13 +78,13 @@ export function joinPair(
 
   if (180 - theta < (same ? STRAIGHT_SAME_DEG : STRAIGHT_DIFF_DEG)) {
     for (let z = 0; z < ZONE_COUNT; z++) {
-      set(A, a, z, bisectorCut(node, A.uOut, B.uOut, A.uOut));
-      set(B, b, z, bisectorCut(node, A.uOut, B.uOut, B.uOut));
+      set(endA, a, z, bisectorCut(node, endA.uOut, endB.uOut, endA.uOut));
+      set(endB, b, z, bisectorCut(node, endA.uOut, endB.uOut, endB.uOut));
     }
     if (
       !same &&
-      (Math.abs(endOffset(A, 5) - endOffset(B, 5)) > 0.5 ||
-        Math.abs(endOffset(A, 6) - endOffset(B, 6)) > 0.5)
+      (Math.abs(endOffset(endA, 5) - endOffset(endB, 5)) > 0.5 ||
+        Math.abs(endOffset(endA, 6) - endOffset(endB, 6)) > 0.5)
     ) {
       flags.push({
         kind: 'airtight-step',
@@ -91,17 +97,17 @@ export function joinPair(
     return {a, b, flags};
   }
 
-  // Corner: P[k] is where both walls' boundary k meet. Shared points keep neighbouring zones consistent.
-  const P: Vec2[] = [];
+  // Corner: corners[k] is where both walls' boundary k meet. Shared points keep neighbouring zones consistent.
+  const corners: Vec2[] = [];
   for (let k = 0; k <= ZONE_COUNT; k++) {
-    const p = intersectLines(endLine(A, k), endLine(B, k));
+    const p = intersectLines(endLine(endA, k), endLine(endB, k));
     if (!p) {
       throw new Error('corner boundary lines are parallel'); // excluded by the straight test above
     }
-    P.push(p);
+    corners.push(p);
   }
   for (let z = 0; z < ZONE_COUNT; z++) {
-    if (endThickness(A, z) === 0 && endThickness(B, z) === 0) {
+    if (endThickness(endA, z) === 0 && endThickness(endB, z) === 0) {
       continue;
     }
     const butt =
@@ -110,16 +116,16 @@ export function joinPair(
       primary !== null &&
       theta >= BUTT_MIN_DEG &&
       theta <= BUTT_MAX_DEG &&
-      endThickness(A, z) > 0 &&
-      endThickness(B, z) > 0;
+      endThickness(endA, z) > 0 &&
+      endThickness(endB, z) > 0;
     if (butt) {
-      const aIsPrimary = primary === A.frame.wall.id;
-      const r = aIsPrimary ? buttCuts(A, B, z) : buttCuts(B, A, z);
-      set(A, a, z, aIsPrimary ? r.primary : r.secondary);
-      set(B, b, z, aIsPrimary ? r.secondary : r.primary);
+      const aIsPrimary = primary === endA.frame.wall.id;
+      const r = aIsPrimary ? buttCuts(endA, endB, z) : buttCuts(endB, endA, z);
+      set(endA, a, z, aIsPrimary ? r.primary : r.secondary);
+      set(endB, b, z, aIsPrimary ? r.secondary : r.primary);
     } else {
-      set(A, a, z, mitreCut(P[z], P[z + 1], A.uOut));
-      set(B, b, z, mitreCut(P[z], P[z + 1], B.uOut));
+      set(endA, a, z, mitreCut(corners[z], corners[z + 1], endA.uOut));
+      set(endB, b, z, mitreCut(corners[z], corners[z + 1], endB.uOut));
     }
   }
   return {a, b, flags};

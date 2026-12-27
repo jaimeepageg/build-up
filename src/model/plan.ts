@@ -9,7 +9,9 @@ export function createPlan(wallHeight = 2700): Plan {
   return {nodes: new Map(), walls: new Map(), primaryOverride: new Map(), wallHeight, nextId: 1};
 }
 
-export const newId = (plan: Plan): number => plan.nextId++;
+export function newId(plan: Plan): number {
+  return plan.nextId++;
+}
 
 export function nodePos(plan: Plan, id: NodeId): Vec2 {
   const n = plan.nodes.get(id);
@@ -29,8 +31,9 @@ export function incidentWalls(plan: Plan, nodeId: NodeId): Wall[] {
   return out.sort((p, q) => p.id - q.id);
 }
 
-export const otherNode = (wall: Wall, nodeId: NodeId): NodeId =>
-  wall.a === nodeId ? wall.b : wall.a;
+export function otherNode(wall: Wall, nodeId: NodeId): NodeId {
+  return wall.a === nodeId ? wall.b : wall.a;
+}
 
 export function serializePlan(plan: Plan): string {
   const byId = <T extends {id: number}>(m: Map<number, T>) =>
@@ -50,8 +53,12 @@ export function serializePlan(plan: Plan): string {
   });
 }
 
-const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-const isId = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0;
+function isNum(x: unknown): x is number {
+  return typeof x === 'number' && Number.isFinite(x);
+}
+function isId(x: unknown): x is number {
+  return Number.isInteger(x) && (x as number) > 0;
+}
 
 /** Parse a saved plan. Throws on any shape problem, so callers can fall back to the sample. */
 export function deserializePlan(s: string): Plan {
@@ -85,7 +92,7 @@ export function deserializePlan(s: string): Plan {
     getBuildUp(w.buildUp);
     plan.walls.set(w.id, {id: w.id, a: w.a, b: w.b, buildUp: w.buildUp, flip: w.flip});
   }
-  for (const pair of raw.primaryOverride as [NodeId, WallId][]) {
+  for (const pair of raw.primaryOverride as Array<[NodeId, WallId]>) {
     if (!Array.isArray(pair) || !plan.nodes.has(pair[0]) || !plan.walls.has(pair[1])) {
       throw new Error('invalid override');
     }

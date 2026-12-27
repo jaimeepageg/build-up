@@ -54,5 +54,9 @@ export interface SolveOptions {
 }
 
 export const ZONE_COUNT = 8;
-export const noCut = (): Cut => [[]];
-export const uniformCuts = (c: Cut): ZoneCuts => Array.from({length: ZONE_COUNT}, () => c);
+export function noCut(): Cut {
+  return [[]];
+}
+export function uniformCuts(c: Cut): ZoneCuts {
+  return Array.from({length: ZONE_COUNT}, () => c);
+}
