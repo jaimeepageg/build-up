@@ -206,6 +206,7 @@ export class LayerMeshes {
       // The cap is made with its layer, never later, so turning the section on mid-drag creates
       // nothing.
       const cap = new THREE.Mesh(new THREE.BufferGeometry(), this.hatch(material));
+      reserve(cap.geometry, CAP_RESERVE_TRIANGLES);
       cap.frustumCulled = false;
       cap.visible = false;
       mesh.add(cap);
@@ -253,6 +254,20 @@ export class LayerMeshes {
     this.meshes.delete(key);
     this.info.delete(key);
   }
+}
+
+/**
+ * A cut layer usually has one or two caps of up to eight sides. Reserving room for this many
+ * triangles when the layer is made means a wall first pushed through the plane mid-drag fills an
+ * existing buffer instead of creating one.
+ */
+const CAP_RESERVE_TRIANGLES = 16;
+
+function reserve(geometry: THREE.BufferGeometry, triangles: number): void {
+  const floats = triangles * 9;
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(floats), 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(floats), 3));
+  geometry.setDrawRange(0, 0);
 }
 
 function capOf(mesh: THREE.Mesh): THREE.Mesh {

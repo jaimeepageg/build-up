@@ -78,6 +78,7 @@ test('a section tilted 30° cuts the stud layer in a face 1 / cos 30° larger', 
   expect(polyArea3(caps[0])).toBeCloseTo((140 * 2700) / Math.cos(Math.PI / 6), 0);
 });
 
+// With no section the model must be exactly the uncut solids.
 test('no section → no caps, faces untouched', () => {
   const s = prism([v(0, 0), v(10, 0), v(10, 10), v(0, 10)], 0, 10);
   expect(sectionPieces([s], null)).toEqual({bodyFaces: s.faces, caps: []});
@@ -227,6 +228,31 @@ test('dragging with the section on keeps meshes and keeps every cap on the plane
     }
   }
   expect(checked).toBeGreaterThan(0);
+});
+
+// A wall first pushed through the plane mid-drag must fill a cap buffer that already exists. If cap
+// buffers were only made on first use, that drag would create GPU buffers mid-gesture.
+test('a wall dragged through the plane fills its existing cap buffers', () => {
+  const plan = sampleHouse();
+  let sol = solveAll(plan);
+  const root = new THREE.Group();
+  const layers = new LayerMeshes(root);
+  // A vertical plane at x = 11000, just east of the house, so at first it cuts nothing.
+  layers.setSection(plan, sol, view({offset: 6000, azimuthDeg: 0, tiltDeg: 0}));
+  const attrs = () => capMeshes(root).map(c => c.geometry.getAttribute('position'));
+  const before = attrs();
+  expect(capMeshes(root).some(c => c.visible)).toBe(false);
+  // Nodes 7 and 8 are the east corners: dragging them east pushes the east wall through the plane.
+  for (let x = 10100; x <= 12000; x += 100) {
+    moveNode(plan, 7, v(x, 0));
+    moveNode(plan, 8, v(x, 7000));
+    const r = solveIncremental(plan, sol, [7, 8]);
+    sol = r.solution;
+    layers.update(plan, sol, r.changed, view({offset: 6000, azimuthDeg: 0, tiltDeg: 0}));
+  }
+  expect(capMeshes(root).some(c => c.visible)).toBe(true);
+  expect(attrs()).toEqual(before);
+  attrs().forEach((a, i) => expect(a).toBe(before[i]));
 });
 
 // Turning the section off must bring back the whole model: uncut bodies and no caps.
