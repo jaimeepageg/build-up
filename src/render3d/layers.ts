@@ -50,6 +50,7 @@ export class LayerMeshes {
         const material = bu.layers.find(l => l.fn === ZONES[z])?.material;
         const pieces = ws.zones[z];
         if (!material || !pieces.length) {
+          // Keep the mesh for when the layer comes back; applyView hides it.
           const inf = this.info.get(key);
           if (inf) {
             inf.hasGeometry = false;
@@ -70,6 +71,7 @@ export class LayerMeshes {
   /** Visibility (peel, legend) and explode offsets only; geometry is untouched. */
   applyView(plan: Plan, view: ViewState): void {
     for (const [key, inf] of this.info) {
+      // info is only set after meshFor, and remove deletes both, so the mesh exists.
       const mesh = this.meshes.get(key)!;
       mesh.visible =
         inf.hasGeometry &&
@@ -140,6 +142,8 @@ export function writeGeometry(
 ): void {
   const {positions, normals} = toTriangles(faces);
   const count = positions.length / 3;
+  // Only this function sets these attributes: always both together, as plain BufferAttributes over
+  // Float32Arrays. That is what the casts and non-null assertions below rely on.
   let pos = geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
   let nor = geometry.getAttribute('normal') as THREE.BufferAttribute | undefined;
   if (!pos || pos.array.length < positions.length) {
