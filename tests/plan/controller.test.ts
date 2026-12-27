@@ -1,5 +1,5 @@
 import {v} from '../../src/geom2d/vec';
-import {createPlan, incidentWalls, nodePos} from '../../src/model/plan';
+import {createPlan, incidentWalls, nodePos, serializePlan} from '../../src/model/plan';
 import {sampleHouse} from '../../src/model/sample';
 import {type ChangeEvent, PlanController} from '../../src/plan/controller';
 import {sidesAgree} from '../../src/solver/frame';
@@ -517,4 +517,23 @@ test('startingChain is true only between the first click of a run and its first 
   expect(c.startingChain).toBe(true);
   c.keyDown('Escape');
   expect(c.startingChain).toBe(false);
+});
+
+// Undo compares saved plans to tell an edit from no edit. A run abandoned after its first click
+// in empty space changed nothing, so the plan must serialize exactly as before, id counter included;
+// otherwise it records an empty undo step and throws away the redo steps.
+test('a run ended after one click in empty space leaves the plan exactly as it was', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [4000, 0],
+    ],
+    [[1, 2, 'tf140-larch']],
+  );
+  const before = serializePlan(plan);
+  const c = new PlanController(plan, () => {});
+  c.tool = 'draw';
+  click(c, 2000, 3000);
+  c.keyDown('Escape');
+  expect(serializePlan(plan)).toBe(before);
 });

@@ -73,8 +73,7 @@ export function drawScaleBar(
   ctx.textAlign = 'left';
   ctx.fillText('0', x0, y - 2);
   ctx.textAlign = 'right';
-  const m = bar.mm / 1000;
-  ctx.fillText(`${Number.isInteger(m) ? m : m.toFixed(1)} m`, x1, y - 2);
+  ctx.fillText(bar.mm < 1000 ? `${bar.mm} mm` : `${bar.mm / 1000} m`, x1, y - 2);
   ctx.restore();
 }
 

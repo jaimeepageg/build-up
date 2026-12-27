@@ -2,7 +2,7 @@ import {type Vec2, add, dist, sub, v} from '../geom2d/vec';
 import {
   addNode,
   addWall,
-  deleteWall,
+  deleteWallAndHeal,
   flipToMatch,
   mergeNodes,
   moveNode,
@@ -168,7 +168,7 @@ export class PlanController {
     // The chain or drag may refer to this wall or the nodes deleteWall removes with it.
     this.endChain();
     this.drag = null;
-    deleteWall(this.plan, sel.id);
+    deleteWallAndHeal(this.plan, sel.id);
     this.selection = null;
     this.onChange({kind: 'topology'});
     return true;
@@ -298,6 +298,10 @@ export class PlanController {
     // edit, and deleteWall only removes nodes it orphans, so remove it here.
     if (n !== null && this.plan.nodes.has(n) && incidentWalls(this.plan, n).length === 0) {
       this.plan.nodes.delete(n);
+      // Give back its id if it was the last one handed out, so the plan is as it was before.
+      if (n === this.plan.nextId - 1) {
+        this.plan.nextId = n;
+      }
       this.onChange({kind: 'topology'});
     }
   }

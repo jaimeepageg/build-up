@@ -160,6 +160,10 @@ button.danger:hover {
 .toolbar input {
   accent-color: var(--strip-text);
 }
+/* Violet would vanish on graphite. */
+.toolbar :focus-visible {
+  outline-color: var(--strip-text);
+}
 .brand {
   display: inline-flex;
   align-items: center;
@@ -431,6 +435,16 @@ button.danger:hover {
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 10px;
+}
+.title-act {
+  height: 24px;
+  margin-left: auto;
+  font-family: var(--body);
+  font-size: 13px;
+  font-weight: 400;
+}
+.panel .corners-title {
+  margin: 0 0 4px;
 }
 .corners {
   display: grid;

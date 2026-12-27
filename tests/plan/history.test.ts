@@ -1,3 +1,7 @@
+import {addNode, addWall} from '../../src/model/edit';
+import {deserializePlan, serializePlan} from '../../src/model/plan';
+import {sampleHouse} from '../../src/model/sample';
+import {v} from '../../src/geom2d/vec';
 import {History} from '../../src/plan/history';
 
 // Undo walks back through finished edits and redo walks forward again. A new edit after an undo
@@ -47,4 +51,15 @@ test('only the most recent steps are kept', () => {
   expect(h.undo()).toBe('s3');
   expect(h.undo()).toBe('s2');
   expect(h.undo()).toBeNull();
+});
+
+// Undo reloads a snapshot and the app then saves the plan again. That save must reproduce the
+// snapshot exactly, or it would count as a new edit and throw away every redo step.
+test('a plan loaded from a snapshot serializes back to the same snapshot', () => {
+  const p = sampleHouse();
+  addWall(p, addNode(p, v(123.4, 567.8)), addNode(p, v(-901.2, 345.6)), 'partition-89', true);
+  for (const plan of [sampleHouse(), p]) {
+    const s = serializePlan(plan);
+    expect(serializePlan(deserializePlan(s))).toBe(s);
+  }
 });

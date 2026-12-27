@@ -7,7 +7,7 @@ const FIT_MARGIN_MM = 1000;
 const EMPTY_PLAN_HALF_MM = 5000;
 
 /** Lengths a scale bar may show, in mm: round numbers a reader can take in at a glance. */
-const SCALE_BAR_MM = [500, 1000, 2000, 5000, 10000, 20000];
+const SCALE_BAR_MM = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 
 export interface ScaleBar {
   mm: number;

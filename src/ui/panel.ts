@@ -189,14 +189,15 @@ function selectionHtml(s: PanelState): string {
         `<option value="${b.id}"${b.id === w.buildUp ? ' selected' : ''}>${esc(b.name)}</option>`,
     ).join('');
     return `<div class="controls">
-      <h3>Wall ${w.id} <span class="dim">${length.toFixed(2)} m</span></h3>
+      <h3>Wall ${w.id} <span class="dim">${length.toFixed(2)} m</span>
+        <button class="danger title-act" data-act="delete" title="Delete this wall (Delete key). Undo brings it back.">Delete wall</button></h3>
       <label class="field"><span>Build-up</span>
         <select data-act="buildUp" data-id="${w.id}">${options}</select></label>
       <div class="actions">
         <button data-act="flip" data-id="${w.id}" title="Swap which side is the exterior">Flip inside and outside</button>
         <button data-act="show3d" title="Frame this wall in the 3D view">Show in 3D</button>
-        <button class="danger" data-act="delete" title="Delete this wall (Delete key). Undo brings it back.">Delete wall</button>
       </div>
+      <p class="dim corners-title">Which wall runs through at each end</p>
       <div class="corners">
         ${cornerHtml(s, w.a, 'Start corner', w.id)}
         ${cornerHtml(s, w.b, 'End corner', w.id)}
@@ -253,8 +254,7 @@ function cornerHtml(s: PanelState, node: NodeId, label: string, wallId: WallId |
     const act = on ? 'disabled' : `data-act="swap" data-id="${node}"`;
     return `<button class="seg${on ? ' on' : ''}" aria-pressed="${on}" data-hl="wall:${w.id}" ${act}>${name}</button>`;
   });
-  const caption = wallId === null ? '' : '<span class="dim">runs through</span>';
-  return row(`${caption}<span class="segmented">${buttons.join('')}</span>`);
+  return row(`<span class="segmented">${buttons.join('')}</span>`);
 }
 
 function legendHtml(s: PanelState): string {

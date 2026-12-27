@@ -81,12 +81,14 @@ test('fitBox shows the whole box, centred, with a margin', () => {
 // The scale bar must state a round length and draw it at exactly that length on screen, or the
 // plan's sense of size is a lie; it picks the longest round length that fits the space.
 test('scaleBar picks the longest round length that fits, drawn at its true size', () => {
-  for (const scale of [0.02, 0.05, 0.08, 0.2]) {
+  // Zoomed right in on a corner the bar shows centimetres; zoomed out, tens of metres.
+  const steps = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+  for (const scale of [0.02, 0.05, 0.08, 0.2, 1, 2]) {
     const bar = scaleBar(scale, 120);
-    expect([500, 1000, 2000, 5000, 10000, 20000]).toContain(bar.mm);
+    expect(steps).toContain(bar.mm);
     expect(bar.px).toBeCloseTo(bar.mm * scale, 9);
     expect(bar.px).toBeLessThanOrEqual(120);
-    const next = [500, 1000, 2000, 5000, 10000, 20000].find(m => m > bar.mm);
+    const next = steps.find(m => m > bar.mm);
     if (next) {
       expect(next * scale).toBeGreaterThan(120);
     }

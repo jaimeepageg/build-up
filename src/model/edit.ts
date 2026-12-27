@@ -51,11 +51,22 @@ export function deleteWall(plan: Plan, wallId: WallId): void {
     }
   }
   for (const id of [w.a, w.b]) {
-    const left = incidentWalls(plan, id).length;
-    if (left === 0) {
+    if (incidentWalls(plan, id).length === 0) {
       plan.nodes.delete(id);
       plan.primaryOverride.delete(id);
-    } else if (left === 2) {
+    }
+  }
+}
+
+/**
+ * The user deleting a wall: deleteWall, then heal each end left with two walls. Only this path
+ * heals; mergeNodes deletes walls as housekeeping and must keep the node it merged onto.
+ */
+export function deleteWallAndHeal(plan: Plan, wallId: WallId): void {
+  const w = mustWall(plan, wallId);
+  deleteWall(plan, wallId);
+  for (const id of [w.a, w.b]) {
+    if (plan.nodes.has(id) && incidentWalls(plan, id).length === 2) {
       healNode(plan, id);
     }
   }
