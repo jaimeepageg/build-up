@@ -164,13 +164,14 @@ export class PlanController {
     }
   }
 
-  private grid(): number | null {
+  /** The snap grid step in mm, or null when grid snapping is off. */
+  get snapGrid(): number | null {
     return this.gridOn ? GRID_MM : null;
   }
 
   private nodeDragSnapOpts(id: NodeId, tolMm: number): SnapOpts {
     return {
-      grid: this.grid(),
+      grid: this.snapGrid,
       tolMm,
       excludeNodes: new Set([id]),
       excludeWalls: new Set(incidentWalls(this.plan, id).map(w => w.id)),
@@ -183,7 +184,7 @@ export class PlanController {
    */
   private drawSnapOpts(tolMm: number): SnapOpts {
     if (this.drawFrom === null) {
-      return {grid: this.grid(), tolMm};
+      return {grid: this.snapGrid, tolMm};
     }
     return {
       ...this.nodeDragSnapOpts(this.drawFrom, tolMm),
@@ -209,7 +210,7 @@ export class PlanController {
       }
     } else {
       const raw = sub(p, d.press);
-      const g = this.grid();
+      const g = this.snapGrid;
       const delta = g ? v(Math.round(raw.x / g) * g, Math.round(raw.y / g) * g) : raw;
       for (const [id, start] of d.from) {
         const to = add(start, delta);

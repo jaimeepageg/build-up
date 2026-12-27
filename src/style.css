@@ -1,3 +1,18 @@
+/*
+ * A drafting sheet: white chrome around one drafting-grey drawing area, graphite ink, and a single
+ * violet accent kept for selection so it never reads as a material.
+ */
+:root {
+  --sheet: #ffffff;
+  --drafting: #e9ecee;
+  --hairline: #c5cbd0;
+  --graphite: #1d2125;
+  --pencil: #5e676f;
+  --accent: #6a3fd1;
+  --error: #c62828;
+  --info: #b7791f;
+  --hover: #f2f4f5;
+}
 * {
   box-sizing: border-box;
 }
@@ -6,51 +21,122 @@ body {
   margin: 0;
   height: 100%;
   font:
-    13px / 1.4 system-ui,
+    13px / 1.45 ui-sans-serif,
+    system-ui,
     sans-serif;
-  color: #222;
-  background: #eef0f2;
+  font-variant-numeric: tabular-nums;
+  color: var(--graphite);
+  background: var(--drafting);
 }
 #app {
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-rows: auto 1fr 200px;
+  grid-template-rows: 44px 1fr 200px;
 }
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  align-items: center;
-  padding: 6px 10px;
-  background: #fff;
-  border-bottom: 1px solid #d5d8dc;
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
-.toolbar .group {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.toolbar .end {
-  margin-left: auto;
-}
-.toolbar input[type="range"] {
-  width: 90px;
-  vertical-align: middle;
-}
-button {
+
+/* Controls */
+button,
+select {
+  height: 26px;
+  padding: 0 10px;
   font: inherit;
-  padding: 3px 10px;
-  border: 1px solid #c4c8ce;
-  border-radius: 4px;
-  background: #f7f8f9;
+  color: var(--graphite);
+  background: var(--sheet);
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
   cursor: pointer;
 }
-button.on {
-  background: #1e88e5;
-  border-color: #1e88e5;
-  color: #fff;
+select:hover {
+  border-color: var(--pencil);
 }
+button:disabled {
+  color: var(--pencil);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+button.on {
+  color: #fff;
+  background: var(--graphite);
+  border-color: var(--graphite);
+}
+button:hover:not(:disabled, .on) {
+  border-color: var(--pencil);
+}
+button.on:disabled {
+  color: #fff;
+  opacity: 1;
+  cursor: default;
+}
+.segmented {
+  display: inline-flex;
+}
+.segmented .seg + .seg {
+  margin-left: -1px;
+}
+input[type="range"] {
+  width: 76px;
+  margin: 0;
+  accent-color: var(--graphite);
+}
+input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--graphite);
+}
+output {
+  min-width: 6ch;
+  font-size: 12px;
+  font-weight: 500;
+}
+.dim {
+  color: var(--pencil);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Toolbar: each half sits over the view it controls. */
+.toolbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--hairline);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.model-bar {
+  border-left: 1px solid var(--hairline);
+}
+.bar .group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pencil);
+  font-size: 12px;
+}
+.bar .end {
+  margin-left: auto;
+}
+.wordmark {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.check {
+  cursor: pointer;
+}
+
+/* Views */
 .views {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -64,8 +150,7 @@ button.on {
   overflow: hidden;
 }
 .plan {
-  background: #fafafa;
-  border-right: 1px solid #d5d8dc;
+  border-right: 1px solid var(--hairline);
 }
 .plan canvas {
   display: block;
@@ -73,58 +158,253 @@ button.on {
   height: 100%;
   touch-action: none;
 }
-.panel {
+.view-label,
+.view-btn,
+.status,
+.section-card {
+  position: absolute;
+  z-index: 1;
+}
+.view-label {
+  top: 10px;
+  left: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.view-btn {
+  top: 8px;
+  right: 10px;
+}
+.status {
+  bottom: 8px;
+  left: 12px;
+  margin: 0;
+  color: var(--pencil);
+  font-size: 12px;
+  pointer-events: none;
+}
+.section-card {
+  bottom: 12px;
+  left: 12px;
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1.4fr;
-  gap: 18px;
-  padding: 8px 12px;
-  background: #fff;
-  border-top: 1px solid #d5d8dc;
-  overflow: hidden;
+  gap: 8px;
+  min-width: 280px;
+  padding: 10px 12px;
+  background: var(--sheet);
+  border: 1px solid var(--hairline);
 }
-.panel section {
-  overflow-y: auto;
-  min-height: 0;
+.section-card.on {
+  border-color: var(--graphite);
 }
-.panel h3 {
-  margin: 0 0 6px;
-  font-size: 13px;
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
 }
-.panel p {
-  margin: 6px 0;
-}
-.dim {
-  color: #777;
-  font-weight: normal;
-}
-.swatch {
+.presets {
   display: flex;
   gap: 6px;
-  align-items: center;
+  white-space: nowrap;
 }
-.swatch i {
-  width: 14px;
-  height: 14px;
-  border: 1px solid rgba(0, 0, 0, 0.25);
-  border-radius: 2px;
+.params {
+  display: grid;
+  gap: 4px;
+}
+.params[hidden] {
+  display: none;
+}
+.params label {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--pencil);
+  font-size: 12px;
+}
+.params input[type="range"] {
+  width: 100%;
+}
+
+/* Panel: three columns under a graphite rule, like a title block. */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) 1.5fr 1.3fr;
+  min-height: 0;
+  background: var(--sheet);
+  border-top: 1px solid var(--graphite);
+}
+.panel section {
+  min-height: 0;
+  padding: 10px 14px;
+  overflow-y: auto;
+}
+.panel section + section {
+  border-left: 1px solid var(--hairline);
+}
+.panel h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.panel p {
+  margin: 0 0 6px;
+}
+.tips {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--pencil);
+}
+.tips li + li {
+  margin-top: 4px;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--pencil);
+  font-size: 12px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.corners {
+  display: grid;
+  gap: 6px;
+}
+.corner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.corner .label {
+  min-width: 82px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Material key */
+/* Read down each column, so the order stays exterior to interior. */
+.keys {
+  columns: 2;
+  column-gap: 16px;
+}
+.key {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+  cursor: pointer;
+  break-inside: avoid;
+}
+.key input {
+  position: absolute;
+  opacity: 0;
+}
+.swatch {
+  flex: none;
+  outline: 1px solid rgba(29, 33, 37, 0.55);
+}
+.key.off {
+  color: var(--pencil);
+  text-decoration: line-through;
+}
+.key.off .swatch {
+  opacity: 0.25;
+}
+.key:has(input:focus-visible) .swatch {
+  outline: 2px solid var(--accent);
+}
+
+/* Warnings */
+.count {
+  padding: 0 6px;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--error);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
 }
 .flags ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.flags li {
-  padding: 3px 6px;
-  margin-bottom: 3px;
-  border-left: 3px solid;
-  cursor: pointer;
+.flag {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: auto;
+  padding: 6px 8px 6px 24px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
 }
-.flags li:hover {
-  background: #f2f4f6;
+.flag:hover {
+  background: var(--hover);
 }
-.flags li.error {
-  border-color: #d32f2f;
+.flag::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--error);
 }
-.flags li.info {
-  border-color: #f5a623;
+.flag.info::before {
+  border-radius: 0;
+  background: var(--info);
+  transform: rotate(45deg);
+}
+.flag b {
+  font-weight: 600;
+}
+.flag span {
+  color: var(--pencil);
+  font-size: 12px;
+}
+
+@media (max-width: 960px) {
+  #app {
+    grid-template-rows: auto 1fr 220px;
+  }
+  .toolbar,
+  .views {
+    grid-template-columns: 1fr;
+  }
+  .bar {
+    height: 40px;
+  }
+  .model-bar {
+    border-top: 1px solid var(--hairline);
+    border-left: 0;
+  }
+  .plan {
+    border-right: 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .panel {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .panel section + section {
+    border-top: 1px solid var(--hairline);
+    border-left: 0;
+  }
 }

@@ -3,7 +3,7 @@ import {MATERIALS, getBuildUp} from '../../src/model/buildups';
 import {createPlan} from '../../src/model/plan';
 import {sampleHouse} from '../../src/model/sample';
 import {ZONES} from '../../src/model/types';
-import {drawPlan} from '../../src/plan/draw';
+import {HIGHLIGHT_FILL, type PlanUi, SELECTION_FILL, drawPlan} from '../../src/plan/draw';
 import {hitTest} from '../../src/plan/hit';
 import {snapPoint} from '../../src/plan/snap';
 import {PlanView} from '../../src/plan/view';
@@ -58,6 +58,24 @@ test('fit puts every node on screen with the plan centred', () => {
   }
   expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(400);
   expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(300);
+});
+
+// Clicking a warning zooms to the walls involved, so the whole box must be on screen and centred.
+test('fitBox shows the whole box, centred, with a margin', () => {
+  const view = new PlanView();
+  view.fitBox(v(1000, 2000), v(3000, 2500), 800, 600);
+  const c = view.toScreen(v(2000, 2250));
+  expect(c.x).toBeCloseTo(400, 9);
+  expect(c.y).toBeCloseTo(300, 9);
+  for (const p of [v(1000, 2000), v(3000, 2500)]) {
+    const s = view.toScreen(p);
+    expect(s.x).toBeGreaterThan(0);
+    expect(s.x).toBeLessThan(800);
+    expect(s.y).toBeGreaterThan(0);
+    expect(s.y).toBeLessThan(600);
+  }
+  // The margin is kept: the box does not touch the edges.
+  expect(view.toScreen(v(1000, 2000)).x).toBeGreaterThan(50);
 });
 
 // An empty plan has no extent; fit must still give a usable view rather than NaN or Infinity.
@@ -302,7 +320,16 @@ function hex(c: number): string {
   return `#${c.toString(16).padStart(6, '0')}`;
 }
 
-const NO_UI = {selection: null, hover: null, drawFrom: null, cursor: null, sectionLine: null};
+const NO_UI: PlanUi = {
+  selection: null,
+  hover: null,
+  drawFrom: null,
+  cursor: null,
+  sectionLine: null,
+  sectionLook: null,
+  highlight: [],
+  grid: null,
+};
 
 // The plan draws the same solver pieces as the 3D view, so plan and 3D always agree: every
 // non-empty piece is filled once, in its layer's material colour.
@@ -364,8 +391,8 @@ test('drawPlan rings error flags in red and info flags in amber', () => {
   expect(info).toBeDefined();
   const strokeAfter = (arc: Call) =>
     calls.slice(calls.indexOf(arc)).find(c => c.op === 'stroke')?.strokeStyle;
-  expect(strokeAfter(err!)).toBe('#d32f2f');
-  expect(strokeAfter(info!)).toBe('#f5a623');
+  expect(strokeAfter(err!)).toBe('#c62828');
+  expect(strokeAfter(info!)).toBe('#b7791f');
 });
 
 // The draw preview shows where the next wall will go, and the section line where the cut is, so
@@ -394,4 +421,110 @@ test('drawPlan draws the drawing preview and the section line', () => {
     );
   expect(has(v(0, 0), v(2000, 0))).toBe(true);
   expect(has(v(-1000, 500), v(3000, 500))).toBe(true);
+});
+
+function piecesOf(plan: ReturnType<typeof sampleHouse>, wallId: number, view: PlanView) {
+  const ws = solveAll(plan).walls.get(wallId)!;
+  return ws.zones
+    .flat()
+    .filter(p => p.length >= 3)
+    .map(p => p.map(q => view.toScreen(q)));
+}
+
+function filledWith(calls: Call[], style: string): Vec2[][] {
+  return calls.filter(c => c.op === 'fill' && String(c.fillStyle) === style).map(c => c.path);
+}
+
+// A selected wall must read as one object whatever its materials, so every one of its layer
+// pieces is washed in the selection colour, and nothing else is.
+test('drawPlan washes every piece of the selected wall in the selection colour', () => {
+  const plan = sampleHouse();
+  const sol = solveAll(plan);
+  const wallId = [...plan.walls.keys()][0];
+  const view = new PlanView();
+  view.fit(plan, 800, 600);
+  const {ctx, calls} = recordingContext();
+  drawPlan(ctx, plan, sol, view, {...NO_UI, selection: {kind: 'wall', id: wallId}});
+  const washed = filledWith(calls, SELECTION_FILL);
+  expect(washed).toEqual(piecesOf(plan, wallId, view));
+});
+
+// Hovering a warning or a corner row lights up the walls it names, so ids in the panel can be
+// found in the plan.
+test('drawPlan highlights the walls named in ui.highlight', () => {
+  const plan = sampleHouse();
+  const sol = solveAll(plan);
+  const [w1, w2] = [...plan.walls.keys()];
+  const view = new PlanView();
+  view.fit(plan, 800, 600);
+  const {ctx, calls} = recordingContext();
+  drawPlan(ctx, plan, sol, view, {
+    ...NO_UI,
+    highlight: [
+      {kind: 'wall', id: w1},
+      {kind: 'wall', id: w2},
+    ],
+  });
+  const lit = filledWith(calls, HIGHLIGHT_FILL);
+  expect(lit).toEqual([...piecesOf(plan, w1, view), ...piecesOf(plan, w2, view)]);
+});
+
+function gridLines(calls: Call[], view: PlanView): number[] {
+  // Grid lines are the vertical strokes that run the full canvas height.
+  return calls
+    .filter(c => c.op === 'stroke' && c.path.length === 2)
+    .filter(c => c.path[0].x === c.path[1].x && c.path[0].y === 0 && c.path[1].y === 600)
+    .map(c => view.toWorld(c.path[0]).x);
+}
+
+// The grid drawn is the grid points snap to: lines only on multiples of the snap step, thinned
+// out when zoomed out so they never crowd closer than 12 px, and none when snapping is off.
+test('drawPlan draws grid lines on the snap grid, at least 12 px apart', () => {
+  const plan = createPlan();
+  const sol = solveAll(plan);
+  const view = new PlanView();
+  view.scale = 0.05;
+  view.panX = 37;
+  view.panY = 300;
+  const {ctx, calls} = recordingContext();
+  drawPlan(ctx, plan, sol, view, {...NO_UI, grid: 50});
+  const xs = gridLines(calls, view);
+  expect(xs.length).toBeGreaterThan(10);
+  for (const x of xs) {
+    expect(Math.abs(x / 50 - Math.round(x / 50))).toBeLessThan(1e-6);
+  }
+  for (let i = 1; i < xs.length; i++) {
+    expect((xs[i] - xs[i - 1]) * view.scale).toBeGreaterThanOrEqual(12);
+  }
+  const off = recordingContext();
+  drawPlan(off.ctx, plan, sol, view, NO_UI);
+  expect(gridLines(off.calls, view)).toEqual([]);
+});
+
+// The section mark's end ticks point the way you look at the cut, so the plan says which half of
+// the model is kept.
+test('drawPlan points both section end marks towards the kept side', () => {
+  const plan = createPlan();
+  const sol = solveAll(plan);
+  const view = new PlanView();
+  view.scale = 0.1;
+  view.panX = 100;
+  view.panY = 500;
+  const a = v(-1000, 500);
+  const b = v(3000, 500);
+  const {ctx, calls} = recordingContext();
+  drawPlan(ctx, plan, sol, view, {...NO_UI, sectionLine: [a, b], sectionLook: v(0, -1)});
+  for (const end of [a, b]) {
+    const s = view.toScreen(end);
+    const tick = calls.find(
+      c =>
+        c.op === 'stroke' &&
+        c.path.length === 2 &&
+        dist(c.path[0], s) < 1e-9 &&
+        Math.abs(c.path[1].x - s.x) < 1e-9,
+    );
+    expect(tick).toBeDefined();
+    // Plan south is screen down.
+    expect(tick!.path[1].y).toBeGreaterThan(s.y);
+  }
 });

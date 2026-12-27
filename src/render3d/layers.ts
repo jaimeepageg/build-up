@@ -67,9 +67,10 @@ export class LayerMeshes {
     this.planeQuad = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({
-        color: 0x1e88e5,
+        // Graphite and faint: the hatched caps carry the section, the quad only places the plane.
+        color: 0x1d2125,
         transparent: true,
-        opacity: 0.08,
+        opacity: 0.05,
         side: THREE.DoubleSide,
         depthWrite: false,
         // Pushed back so it loses the depth test to the caps it is coplanar with, and only tints

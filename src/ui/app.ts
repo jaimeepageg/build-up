@@ -3,18 +3,19 @@ import {setBuildUp, swapPrimary, toggleFlip} from '../model/edit';
 import {loadPlan, nodePos, savePlan} from '../model/plan';
 import {sampleHouse} from '../model/sample';
 import type {NodeId, Plan} from '../model/types';
-import {type ChangeEvent, PlanController} from '../plan/controller';
+import {type ChangeEvent, PlanController, type SelectionRef} from '../plan/controller';
 import {drawPlan} from '../plan/draw';
 import {PlanView} from '../plan/view';
 import {
   type SectionParams,
   type ViewState,
   planCentre,
-  planeTrace,
+  traceOver,
   sectionAcross,
+  sectionKeptSide,
 } from '../render3d/convert';
 import {LayerMeshes} from '../render3d/layers';
-import {type SceneCtx, createScene} from '../render3d/scene';
+import {FOCUS_FROM, type SceneCtx, createScene} from '../render3d/scene';
 import {solveIncremental} from '../solver/incremental';
 import {solveAll} from '../solver/solve';
 import type {Flag, Solution} from '../solver/types';
@@ -25,12 +26,29 @@ import {Toolbar} from './toolbar';
 const PICK_PX = 8;
 /** Zoom factor per unit of wheel delta. */
 const WHEEL_ZOOM = 1.0015;
+/** Smallest extent, in mm, framed when zooming to a warning or a selection. */
+const MIN_FRAME_MM = 3000;
+/** The 3D camera's distance from the plan centre, as a multiple of the plan's radius. */
+const FRAME_PLAN = 2.2;
+/** The 3D camera's distance from a selected wall, as a multiple of its length. */
+const FRAME_WALL = 1.8;
+/** How far the plan's section mark runs past the outermost node, so its arrows sit beside it. */
+const SECTION_MARK_MARGIN_MM = 600;
 
 const LAYOUT = `
 <header class="toolbar"></header>
 <main class="views">
-  <div class="plan"><canvas></canvas></div>
-  <div class="model"></div>
+  <div class="plan">
+    <canvas aria-label="Plan"></canvas>
+    <span class="view-label">Plan</span>
+    <button class="view-btn" data-view="fit" title="Fit the whole plan in view (F)">Fit plan</button>
+    <p class="status"></p>
+  </div>
+  <div class="model">
+    <span class="view-label">Model</span>
+    <button class="view-btn" data-view="reset" title="Back to the starting view of the whole house">Reset view</button>
+    <div class="section-card"></div>
+  </div>
 </main>
 <footer class="panel"></footer>
 `;
@@ -67,11 +85,15 @@ export class App {
   private cursor: Vec2 | null = null;
   private panFrom: Vec2 | null = null;
   private spaceDown = false;
+  /** What a hovered panel row names, lit up in the plan. */
+  private highlight: SelectionRef[] = [];
+  private readonly status: HTMLElement;
 
   constructor(root: HTMLElement) {
     root.innerHTML = LAYOUT;
     // The elements come from LAYOUT just above.
     this.canvas = root.querySelector('canvas')!;
+    this.status = root.querySelector<HTMLElement>('.status')!;
     this.plan = loadPlan();
     this.sol = solveAll(this.plan);
     this.controller = new PlanController(this.plan, e => this.onChange(e));
@@ -80,31 +102,33 @@ export class App {
     this.layers = new LayerMeshes(this.scene.root);
     this.sectionAnchor = planCentre(this.plan);
     this.layers.setSection(this.plan, this.sol, this.view, this.sectionAnchor);
-    this.toolbar = new Toolbar(root.querySelector<HTMLElement>('.toolbar')!, {
-      tool: t => {
-        this.controller.tool = t;
-        this.needsDraw = true;
+    this.toolbar = new Toolbar(
+      root.querySelector<HTMLElement>('.toolbar')!,
+      root.querySelector<HTMLElement>('.section-card')!,
+      {
+        tool: t => this.setTool(t),
+        grid: on => {
+          this.controller.gridOn = on;
+          this.needsDraw = true;
+        },
+        drawBuildUp: id => {
+          this.controller.currentBuildUp = id;
+        },
+        peel: (ext, int) => {
+          this.view.extPeel = ext;
+          this.view.intPeel = int;
+          this.layers.applyView(this.plan, this.view);
+        },
+        explode: mm => {
+          this.view.explode = mm;
+          this.layers.applyView(this.plan, this.view);
+        },
+        section: p => this.setSection(p),
+        sectionThroughWall: () => this.sectionThroughWall(),
+        planCut: () => this.presetSection({offset: 1200, azimuthDeg: 0, tiltDeg: 90}),
+        resetSample: () => this.resetSample(),
       },
-      grid: on => {
-        this.controller.gridOn = on;
-      },
-      drawBuildUp: id => {
-        this.controller.currentBuildUp = id;
-      },
-      peel: (ext, int) => {
-        this.view.extPeel = ext;
-        this.view.intPeel = int;
-        this.layers.applyView(this.plan, this.view);
-      },
-      explode: mm => {
-        this.view.explode = mm;
-        this.layers.applyView(this.plan, this.view);
-      },
-      section: p => this.setSection(p),
-      sectionThroughWall: () => this.sectionThroughWall(),
-      planCut: () => this.presetSection({offset: 1200, azimuthDeg: 0, tiltDeg: 90}),
-      resetSample: () => this.resetSample(),
-    });
+    );
     this.panel = new Panel(root.querySelector<HTMLElement>('.panel')!, {
       setBuildUp: (id, buildUp) => this.edit(() => setBuildUp(this.plan, id, buildUp)),
       flip: id => this.edit(() => toggleFlip(this.plan, id)),
@@ -123,7 +147,14 @@ export class App {
         this.layers.applyView(this.plan, this.view);
       },
       selectFlag: f => this.selectFlag(f),
+      showIn3d: () => this.showIn3d(),
+      highlight: refs => {
+        this.highlight = refs;
+        this.needsDraw = true;
+      },
     });
+    root.querySelector('[data-view="fit"]')!.addEventListener('click', () => this.fitPlan());
+    root.querySelector('[data-view="reset"]')!.addEventListener('click', () => this.focus3d());
     this.refreshPanel();
     this.listen();
     new ResizeObserver(() => this.resizeCanvas()).observe(this.canvas.parentElement!);
@@ -188,7 +219,17 @@ export class App {
       sol: this.sol,
       selection: this.controller.selection,
       hiddenMaterials: this.view.hiddenMaterials,
+      tool: this.controller.tool,
     });
+    const sel = this.controller.selection;
+    this.toolbar.setWallSelected(sel?.kind === 'wall' && this.plan.walls.has(sel.id));
+  }
+
+  private setTool(t: 'select' | 'draw'): void {
+    this.controller.tool = t;
+    this.toolbar.setTool(t);
+    this.refreshPanel();
+    this.needsDraw = true;
   }
 
   private draw(): void {
@@ -202,9 +243,29 @@ export class App {
         this.controller.drawFrom === null ? null : nodePos(this.plan, this.controller.drawFrom),
       cursor: drawing ? (this.controller.hover?.p ?? this.cursor) : null,
       sectionLine: plane
-        ? planeTrace(plane, this.plan.wallHeight / 2, this.sectionAnchor, this.planRadius() + 2000)
+        ? traceOver(
+            plane,
+            this.plan.wallHeight / 2,
+            [...this.plan.nodes.values()],
+            SECTION_MARK_MARGIN_MM,
+          )
         : null,
+      sectionLook: plane ? sectionKeptSide(plane) : null,
+      highlight: this.highlight,
+      grid: this.controller.snapGrid,
     });
+    this.canvas.style.cursor = this.panFrom
+      ? 'grabbing'
+      : this.spaceDown
+        ? 'grab'
+        : drawing
+          ? 'crosshair'
+          : this.controller.hover && this.controller.hover.kind !== 'none'
+            ? 'move'
+            : 'default';
+    this.status.textContent = drawing
+      ? 'Click to place corners. Esc finishes the run.'
+      : 'Drag corners or walls to reshape. Wheel zooms, Space and drag pans, F fits the plan.';
   }
 
   private listen(): void {
@@ -259,9 +320,9 @@ export class App {
       if (e.key === ' ') {
         this.spaceDown = true;
       } else if (e.key === 'v' || e.key === 'd') {
-        const t = e.key === 'v' ? 'select' : 'draw';
-        this.controller.tool = t;
-        this.toolbar.setTool(t);
+        this.setTool(e.key === 'v' ? 'select' : 'draw');
+      } else if (e.key === 'f') {
+        this.fitPlan();
       } else {
         this.controller.keyDown(e.key);
       }
@@ -270,6 +331,7 @@ export class App {
     window.addEventListener('keyup', e => {
       if (e.key === ' ') {
         this.spaceDown = false;
+        this.needsDraw = true;
       }
     });
   }
@@ -324,12 +386,15 @@ export class App {
     const sel = this.controller.selection;
     const w = sel?.kind === 'wall' ? this.plan.walls.get(sel.id) : undefined;
     if (w) {
+      // Cut so the kept half's cut face looks at the camera, then frame the cut.
       const s = sectionAcross(
         nodePos(this.plan, w.a),
         nodePos(this.plan, w.b),
         planCentre(this.plan),
+        FOCUS_FROM,
       );
       this.presetSection(s);
+      this.showIn3d();
     }
   }
 
@@ -341,11 +406,48 @@ export class App {
         : f.nodeId !== undefined
           ? {kind: 'node', id: f.nodeId}
           : null;
-    const box = this.canvas.parentElement!.getBoundingClientRect();
-    this.planView.panX = box.width / 2 - f.at.x * this.planView.scale;
-    this.planView.panY = box.height / 2 + f.at.y * this.planView.scale;
+    const pts = [f.at];
+    for (const id of f.wallIds) {
+      const w = this.plan.walls.get(id);
+      if (w) {
+        pts.push(nodePos(this.plan, w.a), nodePos(this.plan, w.b));
+      }
+    }
+    this.frameInPlan(pts);
     this.refreshPanel();
     this.needsDraw = true;
+  }
+
+  /** Zoom the plan to show every point, framing at least MIN_FRAME_MM. */
+  private frameInPlan(pts: Vec2[]): void {
+    const xs = pts.map(p => p.x);
+    const ys = pts.map(p => p.y);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const hx = Math.max((Math.max(...xs) - Math.min(...xs)) / 2, MIN_FRAME_MM / 2);
+    const hy = Math.max((Math.max(...ys) - Math.min(...ys)) / 2, MIN_FRAME_MM / 2);
+    const box = this.canvas.parentElement!.getBoundingClientRect();
+    this.planView.fitBox(v(cx - hx, cy - hy), v(cx + hx, cy + hy), box.width, box.height);
+  }
+
+  private fitPlan(): void {
+    const box = this.canvas.parentElement!.getBoundingClientRect();
+    this.planView.fit(this.plan, box.width, box.height);
+    this.needsDraw = true;
+  }
+
+  /** Frame the selected wall or corner in 3D, close enough to see its layers. */
+  private showIn3d(): void {
+    const sel = this.controller.selection;
+    if (sel?.kind === 'wall' && this.plan.walls.has(sel.id)) {
+      const w = this.plan.walls.get(sel.id)!;
+      const a = nodePos(this.plan, w.a);
+      const b = nodePos(this.plan, w.b);
+      const size = FRAME_WALL * Math.max(dist(a, b), MIN_FRAME_MM);
+      this.scene.focus(v((a.x + b.x) / 2, (a.y + b.y) / 2), size);
+    } else if (sel?.kind === 'node' && this.plan.nodes.has(sel.id)) {
+      this.scene.focus(nodePos(this.plan, sel.id), FRAME_WALL * MIN_FRAME_MM);
+    }
   }
 
   private resetSample(): void {
@@ -376,6 +478,6 @@ export class App {
   }
 
   private focus3d(): void {
-    this.scene.focus(planCentre(this.plan), 2.6 * this.planRadius());
+    this.scene.focus(planCentre(this.plan), FRAME_PLAN * this.planRadius());
   }
 }

@@ -32,10 +32,15 @@ export class PlanView {
     const nodes = [...plan.nodes.values()];
     const xs = nodes.length ? nodes.map(n => n.x) : [-EMPTY_PLAN_HALF_MM, EMPTY_PLAN_HALF_MM];
     const ys = nodes.length ? nodes.map(n => n.y) : [-EMPTY_PLAN_HALF_MM, EMPTY_PLAN_HALF_MM];
-    const minX = Math.min(...xs) - FIT_MARGIN_MM;
-    const maxX = Math.max(...xs) + FIT_MARGIN_MM;
-    const minY = Math.min(...ys) - FIT_MARGIN_MM;
-    const maxY = Math.max(...ys) + FIT_MARGIN_MM;
+    this.fitBox(v(Math.min(...xs), Math.min(...ys)), v(Math.max(...xs), Math.max(...ys)), w, h);
+  }
+
+  /** Show the box min–max, plus a margin, centred in a w × h px canvas. */
+  fitBox(min: Vec2, max: Vec2, w: number, h: number): void {
+    const minX = min.x - FIT_MARGIN_MM;
+    const maxX = max.x + FIT_MARGIN_MM;
+    const minY = min.y - FIT_MARGIN_MM;
+    const maxY = max.y + FIT_MARGIN_MM;
     this.scale = Math.min(w / (maxX - minX), h / (maxY - minY));
     this.panX = w / 2 - ((minX + maxX) / 2) * this.scale;
     this.panY = h / 2 + ((minY + maxY) / 2) * this.scale;

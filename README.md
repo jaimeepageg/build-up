@@ -8,10 +8,16 @@ It is written in TypeScript with no geometry, CSG or triangulation library. thre
 
 `npm run dev` opens the app. The plan is on the left and the 3D model on the right; every edit in the plan rebuilds the model as you make it. It opens the plan saved in the browser, or the built-in sample house if none is saved.
 
-- **Toolbar:** Select and Draw tools, the build-up for new walls, grid snapping, peel from either side, explode, and the section plane (on or off, offset, azimuth, tilt). It also has two section presets, through the selected wall and a plan cut at 1200 mm, and a button that replaces the plan with the sample house.
-- **Panel:** the selected wall's length, build-up and Flip button. For each two-wall corner at its ends, it shows which wall runs through, with a Swap button. A legend lists the plan's materials, each with a checkbox to hide it. The warnings list shows the solver's flags; clicking one selects its wall and centres the plan on it.
-- **Plan view:** the wheel zooms; the middle button, or Space with the left button, pans. Keys: V selects, D draws, Escape ends a chain, Delete or Backspace removes the selected wall.
-- **3D view:** drag to orbit, scroll to zoom. The plan view shows the section plane's trace at half the wall height.
+- **Toolbar:** split so each half sits over the view it controls.
+  - Over the plan: Select and Draw, the build-up for new walls, snap to grid, and "Load sample house…".
+  - Over the model: peel outside, peel inside and explode, each showing its value.
+- **Section card** (over the 3D view): turns the section cut on and sets its position, rotation and tilt. Two presets: a cut square across the selected wall, turned so its cut face looks at the camera, and a plan cut at 1.2 m.
+- **Panel:**
+  - **Selection:** a wall's length, build-up, "Flip inside and outside" and "Show in 3D", which frames it in the 3D view. Each end says which wall runs through, as a pair of buttons; pressing the other one swaps it. Where nothing can run through, it says why.
+  - **Materials:** a key from exterior to interior, each with a swatch of its section hatch and a checkbox that hides it in 3D.
+  - **Warnings:** each flag with a title and what to do about it. Hovering a warning, or a wall named in the panel, highlights it in the plan. Clicking a warning selects its wall and zooms the plan to it.
+- **Plan view:** draws the snap grid when snapping is on, a section mark with arrows pointing into the half that is kept, and "start" and "end" at the selected wall's ends. The wheel zooms; the middle button, or Space with the left button, pans. Keys: V selects, D draws, F fits the plan, Escape ends a chain, Delete or Backspace removes the selected wall.
+- **3D view:** drag to orbit, scroll to zoom; "Reset view" frames the whole house again.
 - **Autosave:** the plan is saved to the browser after every change.
 
 ## Commands
@@ -81,7 +87,7 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 - **`PlanView`:** zoom and pan, and conversion between screen pixels (Y down) and plan millimetres (Y up).
 - **Hit-testing:** finds the node or wall under a point. Nodes win, then a wall's location line, then, given the solution, the wall whose layer pieces contain the point, so a click anywhere on a wall's thickness selects it.
 - **Snapping:** tries, in order, an existing node, a point along a wall, a 15° angle from the previous point of the chain (with the length rounded to the grid), the grid, then nothing.
-- **`drawPlan`:** draws the plan on a canvas: layer pieces in their material colours, centre lines, nodes, the selection, flag markers, the drawing preview and the section line.
+- **`drawPlan`:** draws the plan on a canvas: the snap grid, layer pieces in their material colours, centre lines, nodes, the selection and highlighted walls, flag markers, the drawing preview and the section mark.
 - **`PlanController`:** turns pointer and key input, in plan millimetres, into edit operations. It has no DOM code.
   - Select: drag a node or a wall. Dropping a node on another node merges them; dropping it on a wall splits the wall and joins it.
   - Draw: each click adds a wall from the previous point, with its exterior side matched to the wall before. Escape ends the chain.
@@ -90,7 +96,7 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 
 ### `src/ui`: the page
 
-`App` lays out the page, owns the plan and its solution, and wires the toolbar, panel, plan view and 3D view together. Input events only mark what changed; once per animation frame it solves at most once: an incremental rebuild for moved nodes, a full solve for anything else. It then updates the meshes, saves, and redraws. It decides nothing about geometry or junctions itself.
+`App` lays out the page, owns the plan and its solution, and wires the toolbar, panel, plan view and 3D view together. Input events only mark what changed; once per animation frame it solves at most once: an incremental rebuild for moved nodes, a full solve for anything else. It then updates the meshes, saves, and redraws. The panel only rebuilds a section when its content changes, so a drag doesn't close an open dropdown. The UI decides nothing about geometry or junctions: the section presets and the section mark come from `src/render3d/convert`, and the panel's reasons come from the solver's flags.
 
 ## Known limitations
 

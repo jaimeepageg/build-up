@@ -8,6 +8,8 @@ import {
   planCentre,
   planeTrace,
   sectionAcross,
+  sectionKeptSide,
+  traceOver,
 } from '../../src/render3d/convert';
 import {sampleHouse} from '../../src/model/sample';
 import {rect} from '../helpers/plans';
@@ -82,4 +84,70 @@ test('sectionAcross gives a vertical plane through the wall midpoint, normal alo
   expect(plane.n.x * 3 + plane.n.y * 4).toBeCloseTo(5, 6);
   // A wall pointing into the third quadrant still gets an azimuth in [0, 360).
   expect(sectionAcross(b, a, anchor).azimuthDeg).toBeCloseTo(180 + s.azimuthDeg, 6);
+});
+
+// The plan's section mark points the way you look at the cut, which is into the half the 3D view
+// keeps; arrows pointing the other way would send you to the wrong side of the model.
+test('sectionKeptSide points into the half the section keeps', () => {
+  const centre = v(2000, 1000);
+  // Azimuth 0 keeps the west half (see above), so the mark points west.
+  const west = sectionKeptSide(sectionPlane({offset: 0, azimuthDeg: 0, tiltDeg: 0}, centre))!;
+  expect(west.x).toBeCloseTo(-1, 9);
+  expect(west.y).toBeCloseTo(0, 9);
+  for (const s of [
+    {offset: 300, azimuthDeg: 90, tiltDeg: 30},
+    {offset: -500, azimuthDeg: 210, tiltDeg: 60},
+  ]) {
+    const plane = sectionPlane(s, centre);
+    const k = sectionKeptSide(plane)!;
+    expect(len(k)).toBeCloseTo(1, 9);
+    // A point on the trace, then one step along k at the same height, is on the kept side.
+    const [a] = planeTrace(plane, 1350, centre, 8000)!;
+    const p = {x: a.x + 1000 * k.x, y: a.y + 1000 * k.y, z: 1350};
+    expect(plane.n.x * p.x + plane.n.y * p.y + plane.n.z * p.z).toBeLessThan(plane.d);
+  }
+  // A plan cut has no trace on the plan, so there is no mark to point.
+  expect(
+    sectionKeptSide(sectionPlane({offset: 1200, azimuthDeg: 0, tiltDeg: 90}, centre)),
+  ).toBeNull();
+});
+
+// "Across selected wall" has to show its cut face to the camera; cutting the other way keeps the
+// half whose cut face points away, and the user has to orbit round to find it.
+test('sectionAcross with a facing direction turns the cut face towards it, either wall direction', () => {
+  const anchor = v(0, 0);
+  const facing = v(-0.55, -0.95);
+  for (const [a, b] of [
+    [v(1000, 2000), v(4000, 2000)],
+    [v(4000, 2000), v(1000, 2000)],
+    [v(0, 0), v(0, 5000)],
+  ]) {
+    const plane = sectionPlane(sectionAcross(a, b, anchor, facing), anchor);
+    // The kept side is n·p ≤ d, so its cut face looks along +n.
+    expect(plane.n.x * facing.x + plane.n.y * facing.y).toBeGreaterThan(0);
+    const mid = v((a.x + b.x) / 2, (a.y + b.y) / 2);
+    expect(plane.n.x * mid.x + plane.n.y * mid.y - plane.d).toBeCloseTo(0, 6);
+  }
+});
+
+// The plan's section mark ends just outside the building, so its arrows are on screen next to the
+// plan rather than metres away.
+test('traceOver spans the points along the trace, plus the margin at each end', () => {
+  const pts = [v(0, 0), v(8000, 0), v(8000, 5000), v(0, 5000)];
+  const plane = sectionPlane({offset: 0, azimuthDeg: 0, tiltDeg: 0}, v(3000, 2500));
+  const [a, b] = traceOver(plane, 1350, pts, 600)!;
+  // A vertical cut at x = 3000 runs north–south, from 600 below the plan to 600 above it.
+  expect(a.x).toBeCloseTo(3000, 6);
+  expect(b.x).toBeCloseTo(3000, 6);
+  expect(Math.min(a.y, b.y)).toBeCloseTo(-600, 6);
+  expect(Math.max(a.y, b.y)).toBeCloseTo(5600, 6);
+  const tilted = sectionPlane({offset: 200, azimuthDeg: 35, tiltDeg: 20}, v(3000, 2500));
+  const [c, d] = traceOver(tilted, 1350, pts, 600)!;
+  const u = v((d.x - c.x) / dist(c, d), (d.y - c.y) / dist(c, d));
+  const ts = pts.map(p => (p.x - c.x) * u.x + (p.y - c.y) * u.y);
+  expect(Math.min(...ts)).toBeCloseTo(600, 6);
+  expect(Math.max(...ts)).toBeCloseTo(dist(c, d) - 600, 6);
+  expect(
+    traceOver(sectionPlane({offset: 1200, azimuthDeg: 0, tiltDeg: 90}, v(0, 0)), 1350, pts, 600),
+  ).toBeNull();
 });
