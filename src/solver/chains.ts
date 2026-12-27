@@ -1,8 +1,8 @@
 import {type Vec2, lerp} from '../geom2d/vec';
-import {AREA_EPS, area, convexIntersection} from '../geom2d/polygon';
-import {incidentWalls, nodePos, otherNode} from '../model/plan';
+import {AREA_EPS, aabb, area, convexIntersection} from '../geom2d/polygon';
+import {nodePos, otherNode} from '../model/plan';
 import {zoneThicknesses} from '../model/zones';
-import type {NodeId, Plan, WallId} from '../model/types';
+import type {NodeId, Plan, Wall, WallId} from '../model/types';
 import {type WallFrame, extRightOfOutgoing, outgoing} from './frame';
 import {type JoinEnd, joinPair} from './join';
 import {choosePrimary} from './junction';
@@ -30,9 +30,22 @@ export interface Chain {
 }
 
 export function findChains(plan: Plan): Chain[] {
-  const deg = (n: NodeId) => incidentWalls(plan, n).length;
+  // The walls at each node in ascending id, as incidentWalls lists them, built once per call rather
+  // than scanning every wall at every step of every walk.
+  const atNode = new Map<NodeId, Wall[]>();
+  for (const w of [...plan.walls.values()].sort((p, q) => p.id - q.id)) {
+    for (const n of w.a === w.b ? [w.a] : [w.a, w.b]) {
+      const list = atNode.get(n);
+      if (list) {
+        list.push(w);
+      } else {
+        atNode.set(n, [w]);
+      }
+    }
+  }
+  const deg = (n: NodeId) => atNode.get(n)?.length ?? 0;
   // Only called at degree-2 nodes, so the other wall exists.
-  const across = (n: NodeId, from: WallId) => incidentWalls(plan, n).find(w => w.id !== from)!;
+  const across = (n: NodeId, from: WallId) => atNode.get(n)!.find(w => w.id !== from)!;
   const visited = new Set<WallId>();
   const chains: Chain[] = [];
   // Every id looked up below comes from plan.walls, directly or through chain.walls.
@@ -214,11 +227,11 @@ export function resolveChain(
     // 2. Overlapping layers of nearby walls: the short wall between (or the shorter of two adjacent
     //    walls) gives up that layer. Only walls shorter than twice the combined depth of the two
     //    overlapping walls can be swallowed; anything else is left for the global overlap flag.
-    const pieceList: Array<{i: number; z: number; poly: Vec2[]}> = [];
+    const pieceList: Array<{i: number; z: number; poly: Vec2[]; box: ReturnType<typeof aabb>}> = [];
     for (let z = 0; z < ZONE_COUNT; z++) {
       for (const [i, polys] of current[z]) {
         for (const poly of polys) {
-          pieceList.push({i, z, poly});
+          pieceList.push({i, z, poly, box: aabb(poly)});
         }
       }
     }
@@ -226,7 +239,13 @@ export function resolveChain(
       for (let b = a + 1; b < pieceList.length; b++) {
         const pieceA = pieceList[a];
         const pieceB = pieceList[b];
-        if (pieceA.i === pieceB.i || !overlaps([pieceA.poly], [pieceB.poly])) {
+        // Pieces with disjoint boxes can't overlap: clipping noise is far below AREA_EPS.
+        const apart =
+          pieceA.box.maxX < pieceB.box.minX ||
+          pieceB.box.maxX < pieceA.box.minX ||
+          pieceA.box.maxY < pieceB.box.minY ||
+          pieceB.box.maxY < pieceA.box.minY;
+        if (pieceA.i === pieceB.i || apart || !overlaps([pieceA.poly], [pieceB.poly])) {
           continue;
         }
         const limit = 2 * (depth(pieceA.i) + depth(pieceB.i));
