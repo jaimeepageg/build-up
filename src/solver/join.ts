@@ -64,7 +64,7 @@ export function joinPair(
   };
   const wallIds = [endA.frame.wall.id, endB.frame.wall.id];
   const theta = (Math.acos(Math.max(-1, Math.min(1, dot(endA.uOut, endB.uOut)))) * 180) / Math.PI;
-  const same = endA.frame.wall.buildUp === endB.frame.wall.buildUp;
+  const sameBuildUp = endA.frame.wall.buildUp === endB.frame.wall.buildUp;
 
   if (theta < FOLD_BACK_DEG) {
     for (let z = 0; z < ZONE_COUNT; z++) {
@@ -81,14 +81,14 @@ export function joinPair(
     return {a, b, flags};
   }
 
-  if (180 - theta < (same ? STRAIGHT_SAME_DEG : STRAIGHT_DIFF_DEG)) {
+  if (180 - theta < (sameBuildUp ? STRAIGHT_SAME_DEG : STRAIGHT_DIFF_DEG)) {
     for (let z = 0; z < ZONE_COUNT; z++) {
       set(endA, a, z, bisectorCut(node, endA.uOut, endB.uOut, endA.uOut));
       set(endB, b, z, bisectorCut(node, endA.uOut, endB.uOut, endB.uOut));
     }
     // Boundaries 5 and 6 are the faces of the airtight zone.
     if (
-      !same &&
+      !sameBuildUp &&
       (Math.abs(endOffset(endA, 5) - endOffset(endB, 5)) > 0.5 ||
         Math.abs(endOffset(endA, 6) - endOffset(endB, 6)) > 0.5)
     ) {
@@ -126,9 +126,9 @@ export function joinPair(
       endThickness(endB, z) > 0;
     if (butt) {
       const aIsPrimary = primary === endA.frame.wall.id;
-      const r = aIsPrimary ? buttCuts(endA, endB, z) : buttCuts(endB, endA, z);
-      set(endA, a, z, aIsPrimary ? r.primary : r.secondary);
-      set(endB, b, z, aIsPrimary ? r.secondary : r.primary);
+      const cuts = aIsPrimary ? buttCuts(endA, endB, z) : buttCuts(endB, endA, z);
+      set(endA, a, z, aIsPrimary ? cuts.primary : cuts.secondary);
+      set(endB, b, z, aIsPrimary ? cuts.secondary : cuts.primary);
     } else {
       set(endA, a, z, mitreCut(corners[z], corners[z + 1], endA.uOut));
       set(endB, b, z, mitreCut(corners[z], corners[z + 1], endB.uOut));

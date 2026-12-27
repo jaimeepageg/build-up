@@ -55,11 +55,11 @@ export function solveWalls(
     if (!chain.walls.some(id => walls.has(id))) {
       continue;
     }
-    const r = resolveChain(plan, chain, frames, sol.junctions, opts);
-    for (const [id, zones] of r.pieces) {
+    const resolved = resolveChain(plan, chain, frames, sol.junctions, opts);
+    for (const [id, zones] of resolved.pieces) {
       sol.walls.set(id, {wallId: id, zones});
     }
-    sol.chainFlags.set(Math.min(...chain.walls), r.flags);
+    sol.chainFlags.set(Math.min(...chain.walls), resolved.flags);
   }
   // Drop anything that no longer exists (after topology edits callers use solveAll, but stay safe).
   for (const id of [...sol.walls.keys()]) {
