@@ -232,7 +232,9 @@ test('drawing a closed loop reuses the start node and agrees at every corner', (
   expect([...plan.walls.values()].every(w => w.buildUp === 'tf140-render')).toBe(true);
 });
 
-test('drawing onto a wall span splits it (so walls only meet at nodes)', () => {
+// A chain starting on another wall's span must split it, so the new wall begins at a real junction
+// instead of floating against the wall.
+test('a chain starting on a wall span splits that wall', () => {
   const plan = makePlan(
     [
       [0, 0],
@@ -242,12 +244,12 @@ test('drawing onto a wall span splits it (so walls only meet at nodes)', () => {
   );
   const c = new PlanController(plan, () => {});
   c.tool = 'draw';
-  c.currentBuildUp = 'partition-89';
-  c.pointerDown(v(2000, 10), 50);
-  c.pointerUp(v(2000, 10), 50);
-  c.pointerDown(v(2000, 3000), 50);
-  c.pointerUp(v(2000, 3000), 50);
+  click(c, 2000, 10);
+  click(c, 2000, 3000);
   expect(plan.walls.size).toBe(3);
+  const start = [...plan.nodes.values()].find(n => n.x === 2000 && n.y === 0);
+  expect(start).toBeDefined();
+  expect(incidentWalls(plan, start!.id).length).toBe(3);
 });
 
 // A chain ending on another wall's span must split it too, or the new wall would end mid-span.
@@ -323,22 +325,6 @@ test('drawing snaps the next wall to 15° steps from the previous node', () => {
     [0, 0],
     [3000, 0],
   ]);
-});
-
-// Delete is the only way to remove a wall; a click on a wall must select it for that.
-test('Delete removes the selected wall', () => {
-  const plan = makePlan(
-    [
-      [0, 0],
-      [4000, 0],
-    ],
-    [[1, 2, 'tf140-larch']],
-  );
-  const c = new PlanController(plan, () => {});
-  c.pointerDown(v(2000, 0), 50);
-  c.pointerUp(v(2000, 0), 50);
-  c.keyDown('Delete');
-  expect(plan.walls.size).toBe(0);
 });
 
 // Deleting the wall a chain is drawing from must not leave the chain pointing at a node or wall
@@ -425,32 +411,35 @@ test('a dragged node gridded onto another node merges with it', () => {
   expectWellFormed(plan);
 });
 
-// Backspace is the delete key on Mac keyboards; after deleting, the selection must not point at a
-// wall that no longer exists.
-test('Backspace deletes the selected wall, emits topology and clears the selection', () => {
-  const plan = makePlan(
-    [
-      [0, 0],
-      [4000, 0],
-      [4000, 3000],
-    ],
-    [
-      [1, 2, 'tf140-larch'],
-      [2, 3, 'tf140-larch'],
-    ],
-  );
-  const events: ChangeEvent[] = [];
-  const c = new PlanController(plan, e => events.push(e));
-  click(c, 4000, 1500);
-  c.keyDown('Backspace');
-  expect([...plan.walls.keys()]).toEqual([1]);
-  expect(c.selection).toBeNull();
-  expect(events.at(-1)).toEqual({kind: 'topology'});
-  // With a node selected, Delete removes nothing: deleting nodes is not an operation.
-  click(c, 0, 0);
-  c.keyDown('Delete');
-  expect(plan.walls.size).toBe(1);
-});
+// Delete and Backspace (the delete key on Mac keyboards) both remove the selected wall. Afterwards
+// the selection must not point at a wall that no longer exists.
+test.each(['Delete', 'Backspace'])(
+  '%s deletes the selected wall, emits topology and clears the selection',
+  key => {
+    const plan = makePlan(
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+      ],
+      [
+        [1, 2, 'tf140-larch'],
+        [2, 3, 'tf140-larch'],
+      ],
+    );
+    const events: ChangeEvent[] = [];
+    const c = new PlanController(plan, e => events.push(e));
+    click(c, 4000, 1500);
+    c.keyDown(key);
+    expect([...plan.walls.keys()]).toEqual([1]);
+    expect(c.selection).toBeNull();
+    expect(events.at(-1)).toEqual({kind: 'topology'});
+    // With a node selected, the key removes nothing: deleting nodes is not an operation.
+    click(c, 0, 0);
+    c.keyDown(key);
+    expect(plan.walls.size).toBe(1);
+  },
+);
 
 // After the app loads a different plan, ids from the old plan mean nothing and must be dropped.
 test('setPlan clears the selection and any chain in progress', () => {
