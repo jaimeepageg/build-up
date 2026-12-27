@@ -230,12 +230,11 @@ export function resolveChain(
         }
         const limit = 2 * (depth(pieceA.i) + depth(pieceB.i));
         if (adjacent(pieceA.i, pieceB.i) || adjacent(pieceB.i, pieceA.i)) {
-          const candidates = (
-            [
-              [pieceA.i, pieceA.z],
-              [pieceB.i, pieceB.z],
-            ] as Array<[number, number]>
-          )
+          const pair: Array<[number, number]> = [
+            [pieceA.i, pieceA.z],
+            [pieceB.i, pieceB.z],
+          ];
+          const candidates = pair
             .filter(([i, z]) => canRemove(i, z) && chainFrames[i]!.len < limit)
             .sort((p, q) => byLength(p[0], q[0]));
           if (candidates.length) {

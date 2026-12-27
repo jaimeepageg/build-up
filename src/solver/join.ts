@@ -1,5 +1,6 @@
 import {type Vec2, dot} from '../geom2d/vec';
 import {type Line, intersectLines} from '../geom2d/line';
+import type {HalfPlane} from '../geom2d/halfplane';
 import {zoneThicknesses} from '../model/zones';
 import type {WallId} from '../model/types';
 import {type WallFrame, boundaryLine} from './frame';
@@ -59,7 +60,7 @@ export function joinPair(
   const a: ZoneCuts = Array.from({length: ZONE_COUNT}, () => noCut());
   const b: ZoneCuts = Array.from({length: ZONE_COUNT}, () => noCut());
   const flags: Flag[] = [];
-  const set = (e: JoinEnd, out: ZoneCuts, z: number, h: ReturnType<typeof freeEndCut>) => {
+  const set = (e: JoinEnd, out: ZoneCuts, z: number, h: HalfPlane) => {
     out[actualZone(e, z)] = [[h]];
   };
   const wallIds = [endA.frame.wall.id, endB.frame.wall.id];
