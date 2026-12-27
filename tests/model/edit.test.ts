@@ -1,0 +1,87 @@
+import { v } from '../../src/geom2d/vec';
+import { createPlan, nodePos } from '../../src/model/plan';
+import {
+  addNode, addWall, moveNode, translateWall, deleteWall, splitWall, mergeNodes,
+  setBuildUp, toggleFlip, swapPrimary, extRightOfOutgoing, flipToMatch,
+} from '../../src/model/edit';
+
+// Walls only ever meet at shared nodes (spec §6.3). Splitting and merging are what keep that true
+// while the user draws and drops, so the solver never sees a wall ending mid-span on another.
+
+test('splitWall keeps build-up and flip, projects the point onto the wall', () => {
+  const p = createPlan(); const a = addNode(p, v(0, 0)), b = addNode(p, v(1000, 0));
+  const w = addWall(p, a, b, 'tf140-larch', true);
+  const n = splitWall(p, w, v(400, 250));
+  expect(nodePos(p, n)).toEqual(v(400, 0));
+  expect([...p.walls.values()].every(x => x.flip && x.buildUp === 'tf140-larch')).toBe(true);
+  expect(p.walls.size).toBe(2);
+  // The original id stays on the a-side half; the halves are joined at the new node.
+  expect(p.walls.get(w)).toMatchObject({ a, b: n });
+});
+
+test('mergeNodes removes zero-length and duplicate walls', () => {
+  const p = createPlan(); const a = addNode(p, v(0, 0)), b = addNode(p, v(1000, 0)), c = addNode(p, v(1000, 10));
+  const ab = addWall(p, a, b, 'tf140-larch', false);
+  addWall(p, b, c, 'tf140-larch', false); addWall(p, a, c, 'tf140-larch', false);
+  mergeNodes(p, b, c); // b-c becomes zero length; a-c duplicates a-b
+  expect([...p.walls.keys()]).toEqual([ab]);
+  expect(p.nodes.has(c)).toBe(false);
+});
+
+test('deleteWall removes orphan nodes and stale primary overrides', () => {
+  const p = createPlan(); const a = addNode(p, v(0, 0)), b = addNode(p, v(1000, 0));
+  const w = addWall(p, a, b, 'tf140-larch', false); p.primaryOverride.set(a, w);
+  deleteWall(p, w);
+  expect(p.nodes.size).toBe(0); expect(p.primaryOverride.size).toBe(0);
+});
+
+test('deleteWall keeps nodes still used by other walls', () => {
+  const p = createPlan(); const a = addNode(p, v(0, 0)), b = addNode(p, v(1000, 0)), c = addNode(p, v(1000, 1000));
+  const w1 = addWall(p, a, b, 'tf140-larch', false); addWall(p, b, c, 'tf140-larch', false);
+  deleteWall(p, w1);
+  expect([...p.nodes.keys()].sort()).toEqual([b, c].sort());
+});
+
+test('addWall refuses a wall from a node to itself', () => {
+  const p = createPlan(); const a = addNode(p, v(0, 0));
+  expect(() => addWall(p, a, a, 'tf140-larch', false)).toThrow();
+});
+
+test('translateWall moves both nodes, dragging connected walls with them', () => {
+  const p = createPlan(); const a = addNode(p, v(0, 0)), b = addNode(p, v(1000, 0)), c = addNode(p, v(1000, 1000));
+  const w = addWall(p, a, b, 'tf140-larch', false); addWall(p, b, c, 'tf140-larch', false);
+  expect(translateWall(p, w, v(0, -200)).sort()).toEqual([a, b].sort());
+  expect([nodePos(p, a), nodePos(p, b), nodePos(p, c)]).toEqual([v(0, -200), v(1000, -200), v(1000, 1000)]);
+  moveNode(p, c, v(5, 5));
+  expect(nodePos(p, c)).toEqual(v(5, 5));
+});
+
+test('setBuildUp, toggleFlip and swapPrimary', () => {
+  const p = createPlan(); const a = addNode(p, v(0, 0)), b = addNode(p, v(1000, 0)), c = addNode(p, v(1000, 1000));
+  const w1 = addWall(p, a, b, 'tf140-larch', false), w2 = addWall(p, b, c, 'tf140-larch', false);
+  setBuildUp(p, w1, 'tf200-larch'); toggleFlip(p, w1);
+  expect(p.walls.get(w1)).toMatchObject({ buildUp: 'tf200-larch', flip: true });
+  swapPrimary(p, b, w2);
+  expect(p.primaryOverride.get(b)).toBe(w1);
+  swapPrimary(p, b, w1);
+  expect(p.primaryOverride.get(b)).toBe(w2);
+});
+
+test('extRightOfOutgoing follows the a→b exterior-right convention', () => {
+  const p = createPlan(); const a = addNode(p, v(0, 0)), b = addNode(p, v(1000, 0));
+  const w = p.walls.get(addWall(p, a, b, 'tf140-larch', false))!;
+  expect([extRightOfOutgoing(w, a), extRightOfOutgoing(w, b)]).toEqual([true, false]);
+  w.flip = true;
+  expect([extRightOfOutgoing(w, a), extRightOfOutgoing(w, b)]).toEqual([false, true]);
+});
+
+test('flipToMatch: a wall drawn on from a CCW wall keeps the exterior on the same side', () => {
+  // Wall 1 runs east with exterior south (flip=false). Continuing north from its end node:
+  // the exterior must be east, which is right of travel → flip=false.
+  const p = createPlan(); const a = addNode(p, v(0, 0)), b = addNode(p, v(1000, 0));
+  const w = addWall(p, a, b, 'tf140-larch', false);
+  expect(flipToMatch(p, b, w)).toBe(false);
+  // Continuing from its START node (drawing westward out of a), exterior must stay south = left of travel → flip=true.
+  expect(flipToMatch(p, a, w)).toBe(true);
+  expect(flipToMatch(p, a, null)).toBe(false);
+});
