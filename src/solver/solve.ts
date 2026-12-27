@@ -1,8 +1,8 @@
 import { Plan, WallId } from '../model/types';
 import { WallFrame, wallFrame } from './frame';
 import { solveJunction } from './junction';
-import { wallPieces } from './pieces';
-import { Solution, SolveOptions, ZONE_COUNT, uniformCuts, noCut } from './types';
+import { findChains, resolveChain } from './chains';
+import { Solution, SolveOptions } from './types';
 
 export function solveAll(plan: Plan, opts: SolveOptions = {}): Solution {
   const frames = new Map<WallId, WallFrame | null>();
@@ -11,15 +11,12 @@ export function solveAll(plan: Plan, opts: SolveOptions = {}): Solution {
   const sol: Solution = { walls: new Map(), junctions: new Map(), flags: [] };
   for (const id of [...plan.nodes.keys()].sort((a, b) => a - b)) sol.junctions.set(id, solveJunction(plan, id, frames, opts));
 
-  for (const [id, f] of frames) {
-    if (!f) {
-      sol.walls.set(id, { wallId: id, zones: Array.from({ length: ZONE_COUNT }, () => []) });
-      continue;
-    }
-    const ca = sol.junctions.get(f.wall.a)!.cuts.get(id) ?? uniformCuts(noCut());
-    const cb = sol.junctions.get(f.wall.b)!.cuts.get(id) ?? uniformCuts(noCut());
-    sol.walls.set(id, { wallId: id, zones: wallPieces(f, ca, cb) });
-  }
   for (const j of sol.junctions.values()) sol.flags.push(...j.flags);
+  for (const chain of findChains(plan)) {
+    const r = resolveChain(plan, chain, frames, sol.junctions, opts);
+    for (const [id, zones] of r.pieces) sol.walls.set(id, { wallId: id, zones });
+    sol.flags.push(...r.flags);
+  }
+  sol.walls = new Map([...sol.walls].sort((a, b) => a[0] - b[0]));
   return sol;
 }

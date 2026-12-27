@@ -21,3 +21,14 @@ export function corner(angleDeg: number, buA: string, buB: string): Plan {
   const phi = ((180 - angleDeg) * Math.PI) / 180;
   return makePlan([[-5000, 0], [0, 0], [5000 * Math.cos(phi), 5000 * Math.sin(phi)]], [[1, 2, buA], [2, 3, buB]]);
 }
+
+/**
+ * A closed CCW house with a bay like the sample house: wall 3 is the bay front, of length `front`;
+ * walls 2 and 4 are 45° sides of depth 600. bayPlan(1800) has the sample house's bay.
+ */
+export const bayPlan = (front: number) => {
+  const x0 = 3500, d = 600, x1 = x0 + d, x2 = x1 + front, x3 = x2 + d, xe = x3 + 3500;
+  return makePlan([[0, 0], [x0, 0], [x1, -d], [x2, -d], [x3, 0], [xe, 0], [xe, 7000], [0, 7000]], [
+    [1, 2, 'tf140-larch'], [2, 3, 'tf140-larch'], [3, 4, 'tf140-larch'], [4, 5, 'tf140-larch'],
+    [5, 6, 'tf140-larch'], [6, 7, 'tf200-larch'], [7, 8, 'tf140-render'], [8, 1, 'tf140-larch']]);
+};
