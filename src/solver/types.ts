@@ -36,6 +36,9 @@ export interface NodeJunction {
 export interface Solution {
   walls: Map<WallId, WallSolution>;
   junctions: Map<NodeId, NodeJunction>;
+  /** Flags raised while resolving each chain, keyed by the chain's lowest wall id (for incremental reuse). */
+  chainFlags: Map<WallId, Flag[]>;
+  /** All flags, in a canonical order. */
   flags: Flag[];
 }
 
