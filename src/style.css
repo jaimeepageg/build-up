@@ -32,7 +32,7 @@ body {
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-rows: 44px 1fr 200px;
+  grid-template-rows: auto 1fr 200px;
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -79,7 +79,7 @@ button.on:disabled {
   margin-left: -1px;
 }
 input[type="range"] {
-  width: 76px;
+  width: 64px;
   margin: 0;
   accent-color: var(--graphite);
 }
@@ -105,13 +105,15 @@ output {
   background: var(--sheet);
   border-bottom: 1px solid var(--hairline);
 }
+/* Bars wrap onto a second line rather than clip when the window is narrow. */
 .bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 6px 14px;
   min-width: 0;
-  padding: 0 12px;
-  overflow: hidden;
+  min-height: 44px;
+  padding: 8px 12px;
   white-space: nowrap;
 }
 .model-bar {
@@ -316,11 +318,12 @@ output {
   flex: none;
   outline: 1px solid rgba(29, 33, 37, 0.55);
 }
-.key.off {
+/* Styled from the checkbox itself, so unticking shows at once without re-rendering the key. */
+.key:has(input:not(:checked)) {
   color: var(--pencil);
   text-decoration: line-through;
 }
-.key.off .swatch {
+.key:has(input:not(:checked)) .swatch {
   opacity: 0.25;
 }
 .key:has(input:focus-visible) .swatch {
@@ -375,7 +378,7 @@ output {
 .flag b {
   font-weight: 600;
 }
-.flag span {
+.flag > span {
   color: var(--pencil);
   font-size: 12px;
 }
@@ -387,9 +390,6 @@ output {
   .toolbar,
   .views {
     grid-template-columns: 1fr;
-  }
-  .bar {
-    height: 40px;
   }
   .model-bar {
     border-top: 1px solid var(--hairline);

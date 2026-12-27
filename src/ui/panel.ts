@@ -252,7 +252,7 @@ function legendHtml(s: PanelState): string {
     .map(id => {
       const m = MATERIALS[id];
       const shown = !s.hiddenMaterials.has(id);
-      return `<label class="key${shown ? '' : ' off'}" title="${shown ? 'Hide' : 'Show'} ${esc(m.name)} in 3D">
+      return `<label class="key" title="Show or hide ${esc(m.name)} in 3D">
         <input type="checkbox" data-act="material" data-id="${id}"${shown ? ' checked' : ''} />
         ${swatch(m.color, m.hatch)}<span>${esc(m.name)}</span></label>`;
     })
@@ -339,8 +339,10 @@ function flagsHtml(flags: Flag[]): string {
       const hl = f.wallIds.length
         ? ` data-hl="${f.wallIds.map(id => `wall:${id}`).join(' ')}"`
         : '';
+      // The walls' names tell apart two warnings of the same kind.
+      const names = f.wallIds.map(id => `wall ${id}`).join(', ');
       return `<li><button class="flag ${f.severity}" data-act="flag" data-id="${i}"${hl}>
-        <b>${esc(c.title)}</b><span>${esc(c.hint)}</span></button></li>`;
+        <b>${esc(c.title)}${names ? ` <span class="dim">${names}</span>` : ''}</b><span>${esc(c.hint)}</span></button></li>`;
     })
     .join('');
   return `<h3>Warnings <span class="count">${flags.length}</span></h3><ul>${rows}</ul>`;

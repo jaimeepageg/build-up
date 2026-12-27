@@ -82,6 +82,8 @@ export class App {
   private needsSave = false;
   private needsDraw = true;
   private needsFit = true;
+  /** Refit the plan when the canvas resizes, until the user zooms or pans it themselves. */
+  private autoFit = true;
   private cursor: Vec2 | null = null;
   private panFrom: Vec2 | null = null;
   private spaceDown = false;
@@ -282,6 +284,7 @@ export class App {
     c.addEventListener('pointermove', e => {
       if (this.panFrom) {
         const s = this.screen(e);
+        this.autoFit = false;
         this.planView.panX += s.x - this.panFrom.x;
         this.planView.panY += s.y - this.panFrom.y;
         this.panFrom = s;
@@ -300,14 +303,19 @@ export class App {
       }
       this.needsDraw = true;
     });
-    c.addEventListener('pointerleave', () => {
+    c.addEventListener('pointerleave', e => {
       this.cursor = null;
+      // Keep the hover of a drag in progress; otherwise its ring would stay where the pointer left.
+      if (!e.buttons) {
+        this.controller.hover = null;
+      }
       this.needsDraw = true;
     });
     c.addEventListener(
       'wheel',
       e => {
         e.preventDefault();
+        this.autoFit = false;
         this.planView.zoomAt(this.screen(e), WHEEL_ZOOM ** -e.deltaY);
         this.needsDraw = true;
       },
@@ -357,7 +365,7 @@ export class App {
     this.canvas.width = Math.round(box.width * dpr);
     this.canvas.height = Math.round(box.height * dpr);
     this.canvas.getContext('2d')!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (this.needsFit && box.width > 0) {
+    if ((this.needsFit || this.autoFit) && box.width > 0) {
       this.needsFit = false;
       this.planView.fit(this.plan, box.width, box.height);
     }
@@ -420,6 +428,7 @@ export class App {
 
   /** Zoom the plan to show every point, framing at least MIN_FRAME_MM. */
   private frameInPlan(pts: Vec2[]): void {
+    this.autoFit = false;
     const xs = pts.map(p => p.x);
     const ys = pts.map(p => p.y);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -431,6 +440,7 @@ export class App {
   }
 
   private fitPlan(): void {
+    this.autoFit = true;
     const box = this.canvas.parentElement!.getBoundingClientRect();
     this.planView.fit(this.plan, box.width, box.height);
     this.needsDraw = true;

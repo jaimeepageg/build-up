@@ -3,6 +3,9 @@ import {type Plane, type Vec3, norm3} from '../geom3d/solid';
 import type {MaterialId, Plan} from '../model/types';
 import type {WallFrame} from '../solver/frame';
 
+/** Below this squared horizontal length of its normal, a plane counts as a plan cut: no trace. */
+const PLAN_CUT_NN = 1e-12;
+
 /** Plan is millimetres with Z up; Three.js scenes here are metres with Y up. */
 export function toThree(p: Vec3): [number, number, number] {
   return [p.x / 1000, p.z / 1000, -p.y / 1000];
@@ -85,7 +88,7 @@ export function planeTrace(
   halfLen: number,
 ): [Vec2, Vec2] | null {
   const nn = plane.n.x * plane.n.x + plane.n.y * plane.n.y;
-  if (nn < 1e-12) {
+  if (nn < PLAN_CUT_NN) {
     return null;
   }
   // In plan the trace is n.x·x + n.y·y = d − n.z·z; step from the anchor along (n.x, n.y) onto it.
@@ -102,7 +105,7 @@ export function planeTrace(
 /** The plan direction you look in at a section: into the half it keeps. Null for a plan cut. */
 export function sectionKeptSide(plane: Plane): Vec2 | null {
   const nn = plane.n.x * plane.n.x + plane.n.y * plane.n.y;
-  if (nn < 1e-12) {
+  if (nn < PLAN_CUT_NN) {
     return null;
   }
   // The kept side is n·p ≤ d, so look against the normal.

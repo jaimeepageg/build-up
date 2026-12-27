@@ -26,7 +26,6 @@ export function createScene(container: HTMLElement): SceneCtx {
   const scene = new THREE.Scene();
   // The same drafting grey as the plan, so the two views read as one sheet.
   scene.background = new THREE.Color(0xe9ecee);
-  scene.fog = new THREE.Fog(0xe9ecee, 25, 45);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 500);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
