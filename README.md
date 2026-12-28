@@ -6,25 +6,27 @@ It is written in TypeScript with no geometry, CSG or triangulation library. thre
 
 ## Current state
 
-The geometry core, a 3D view, and the plan view's drawing and editing logic are built. The plan view isn't wired into the app yet. `npm run dev` opens a view-only 3D preview of the plan saved in the browser, or of the built-in sample house if none is saved. Drag to orbit and scroll to zoom. Until a toolbar exists, the preview reads these URL parameters:
+`npm run dev` opens the app. The plan is on the left and the 3D model on the right; every edit in the plan rebuilds the model as you make it. It opens the plan saved in the browser, or the built-in sample house if none is saved.
 
-| Parameter | Effect |
-|---|---|
-| `explode=120` | Moves each layer 120 mm per step away from the structure layer |
-| `extPeel=2` | Hides the outermost 2 layers |
-| `intPeel=1` | Hides the innermost layer |
-| `section=1` | Turns on the section plane |
-| `sectionAz=30` | Turns the plane's normal 30° anticlockwise from east |
-| `sectionTilt=30` | Tilts the plane 30° from vertical; 90 is a horizontal plan cut |
-| `sectionOffset=1200` | Moves the plane 1200 mm along its normal from the plan centre |
-
-For example: `http://localhost:5173/?explode=120&extPeel=1`, or a plan cut at 1200 mm: `http://localhost:5173/?section=1&sectionTilt=90&sectionOffset=1200`.
+- **Toolbar:** split so each half sits over the view it controls.
+  - Over the plan: Select and Draw, Undo and Redo, the build-up for new walls, snap to grid, and "Load sample house".
+  - Over the model: peel outside, peel inside and explode, each showing its value.
+- **Section card** (over the 3D view): turns the section cut on and sets its position, rotation and tilt. Two presets: a cut square across the selected wall, turned so its cut face looks at the camera, and a plan cut at 1.2 m.
+- **Panel:**
+  - **Selection:** a wall's length, build-up, "Flip inside and outside", "Show in 3D", which frames it in the 3D view, and "Delete wall". Each end says which wall runs through, as a pair of buttons; pressing the other one swaps it. Where nothing can run through, it says why. Beside it, the wall's build-up is drawn as a construction detail: its layers from outside to inside, in proportion, each named with its thickness. With no wall selected, the detail shows the build-up new walls get.
+  - **Materials:** a key from exterior to interior, each with a swatch of its section hatch and a checkbox that hides it in 3D.
+  - **Warnings:** each flag with a title and what to do about it. Hovering a warning, or a wall named in the panel, highlights it in the plan. Clicking a warning selects its wall and zooms the plan to it.
+- **Plan view:** draws the snap grid when snapping is on, a scale bar, a section mark with arrows pointing into the half that is kept, and "start" and "end" at the selected wall's ends. The wheel zooms; the middle button, or Space with the left button, pans. Keys: V selects, D draws, F fits the plan, Escape ends a chain, Delete or Backspace removes the selected wall, ⌘Z or Ctrl+Z undoes, and ⇧⌘Z or Ctrl+Y redoes.
+- **3D view:** drag to orbit, scroll to zoom; "Reset view" frames the whole house again.
+- **Undo:** every finished edit is one step: a drag, a wall drawn (with the click that started it), a delete, a panel change, or loading the sample. The last 100 are kept.
+- **Autosave:** the plan is saved to the browser after every finished edit: a drag is saved when it ends, and a run being drawn once it has its first wall.
+- **Fonts:** Barlow and Barlow Condensed, loaded from Google Fonts; without them the page falls back to the system font.
 
 ## Commands
 
 ```sh
 npm install
-npm run dev        # 3D preview on http://localhost:5173
+npm run dev        # the app on http://localhost:5173
 npm test           # Vitest, all tests
 npm run lint       # Biome: Google TypeScript style, formatting and lint rules
 npm run lint:fix   # apply safe fixes
@@ -50,7 +52,7 @@ npm run build      # type-check, then production build into dist/
 
 - **Plan:** nodes and walls with numeric ids, wall height, and optional overrides of which wall runs through at a junction.
 - **Build-up presets:** TF-140 larch, TF-200 larch, TF-140 render and an 89 mm partition. Each comes with zone thicknesses and offsets.
-- **Edit operations:** add, move, translate, delete, split and merge, plus changing a wall's build-up, flipping it, and swapping which wall runs through.
+- **Edit operations:** add, move, translate, delete, split and merge, plus changing a wall's build-up, flipping it, and swapping which wall runs through. Deleting a wall that joined another mid-span merges the two halves it leaves back into one wall, when they run straight on with the same build-up and exterior side.
 - **Saving:** `localStorage` under `build-up:plan:v1`, with strict checks on load. A plan that fails to load is replaced by the sample house.
 - **Sample house:** a rectangle with a splayed bay on one side and three partitions.
 
@@ -75,7 +77,7 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 
 ### `src/render3d`: drawing
 
-- One mesh per wall per zone. Meshes and their buffers are reused between rebuilds and hidden rather than destroyed when a layer vanishes, so dragging doesn't flicker and allocates almost nothing: a buffer is only replaced, with headroom, when a layer's geometry outgrows it.
+- One mesh per wall per zone, made at a full rebuild even for a layer that is empty then, and hidden rather than destroyed when a layer vanishes. A drag therefore creates and removes no meshes and doesn't flicker. A mesh's buffer is reused too, and only replaced, with headroom, when the layer's geometry outgrows it.
 - Peel from either side, explode, and hiding layers by material are view settings that don't rebuild geometry.
 - **Section plane:** every layer piece is cut by the plane as a solid, and each cut face is filled by its own cap mesh. Nothing is hidden with three.js clipping planes.
   - Caps are hatched by material in a shader. The pattern depends only on position along the plane, so it runs on unbroken across walls of the same material.
@@ -84,17 +86,20 @@ Flags have a severity of `error` or `info`. The kinds are `sides-disagree`, `fol
 
 ### `src/plan`: the plan view and editing
 
-Not yet connected to the page; the app shell will call these.
-
 - **`PlanView`:** zoom and pan, and conversion between screen pixels (Y down) and plan millimetres (Y up).
-- **Hit-testing:** finds the node or wall under a point. Nodes win, and walls are hit on their location line.
+- **Hit-testing:** finds the node or wall under a point. Nodes win, then a wall's location line, then, given the solution, the wall whose layer pieces contain the point, so a click anywhere on a wall's thickness selects it.
 - **Snapping:** tries, in order, an existing node, a point along a wall, a 15° angle from the previous point of the chain (with the length rounded to the grid), the grid, then nothing.
-- **`drawPlan`:** draws the plan on a canvas: layer pieces in their material colours, centre lines, nodes, the selection, flag markers, the drawing preview and the section line.
+- **`History`:** undo and redo over serialized snapshots of the plan, one per finished edit.
+- **`drawPlan`:** draws the plan on a canvas: the snap grid, layer pieces in their material colours, centre lines, nodes, the selection and highlighted walls, flag markers, the drawing preview and the section mark.
 - **`PlanController`:** turns pointer and key input, in plan millimetres, into edit operations. It has no DOM code.
   - Select: drag a node or a wall. Dropping a node on another node merges them; dropping it on a wall splits the wall and joins it.
   - Draw: each click adds a wall from the previous point, with its exterior side matched to the wall before. Escape ends the chain.
   - Delete or Backspace removes the selected wall.
   - Every drag reports the nodes it moved, so the incremental rebuild can run; changes to the plan's structure are reported separately.
+
+### `src/ui`: the page
+
+`App` lays out the page, owns the plan and its solution, and wires the toolbar, panel, plan view and 3D view together. Input events only mark what changed; once per animation frame it solves at most once: an incremental rebuild for moved nodes, a full solve for anything else. Undo, redo and loading the sample swap in a whole plan and solve it straight away. It then updates the meshes, saves, and redraws. The panel only rebuilds a section when its content changes, so a drag doesn't close an open dropdown. The UI decides nothing about geometry or junctions: the section presets and the section mark come from `src/render3d/convert`, and the panel's reasons come from the solver's flags.
 
 ## Known limitations
 

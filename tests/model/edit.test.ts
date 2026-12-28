@@ -1,11 +1,12 @@
 import {v} from '../../src/geom2d/vec';
-import {createPlan, nodePos} from '../../src/model/plan';
+import {createPlan, deserializePlan, nodePos, serializePlan} from '../../src/model/plan';
 import {
   addNode,
   addWall,
   moveNode,
   translateWall,
   deleteWall,
+  deleteWallAndHeal,
   splitWall,
   mergeNodes,
   setBuildUp,
@@ -151,4 +152,109 @@ test('splitWall re-points a primary override at the old b-node to the new half',
   const n = splitWall(p, w, v(500, 0));
   const half = [...p.walls.values()].find(x => x.a === n && x.b === b)!;
   expect(p.primaryOverride.get(b)).toBe(half.id);
+});
+
+// Drawing a wall onto another splits the host wall in two. Deleting the drawn wall must give the
+// host wall back whole: otherwise a stray corner stays on it and a click selects only half of it.
+test('deleteWallAndHeal heals a straight split it leaves behind into one wall with the original ends', () => {
+  const p = createPlan();
+  const a = addNode(p, v(0, 0));
+  const b = addNode(p, v(4000, 0));
+  const host = addWall(p, a, b, 'tf140-larch', true);
+  const mid = splitWall(p, host, v(1500, 0));
+  const t = addNode(p, v(1500, 2000));
+  const drawn = addWall(p, mid, t, 'partition-89', false);
+  expect(p.walls.size).toBe(3);
+  deleteWallAndHeal(p, drawn);
+  expect(p.walls.size).toBe(1);
+  expect(p.nodes.has(mid)).toBe(false);
+  expect(p.walls.get(host)).toMatchObject({a, b, flip: true, buildUp: 'tf140-larch'});
+});
+
+// Healing must never change the shape or the build-up, so it only happens where the two walls
+// left at the corner run straight on with the same build-up and the same exterior side.
+test.each([
+  ['a bend', v(4000, 500), 'tf140-larch', false],
+  ['a change of build-up', v(4000, 0), 'tf140-render', false],
+  ['exteriors on opposite sides', v(4000, 0), 'tf140-larch', true],
+] as const)('deleteWall keeps the corner at %s', (_, end, buildUp, flipSecond) => {
+  const p = createPlan();
+  const a = addNode(p, v(0, 0));
+  const mid = addNode(p, v(1500, 0));
+  const b = addNode(p, end);
+  addWall(p, a, mid, 'tf140-larch', false);
+  addWall(p, mid, b, buildUp, flipSecond);
+  const t = addNode(p, v(1500, 2000));
+  const drawn = addWall(p, mid, t, 'partition-89', false);
+  deleteWallAndHeal(p, drawn);
+  expect(p.walls.size).toBe(2);
+  expect(p.nodes.has(mid)).toBe(true);
+});
+
+// A choice of which wall runs through, made at the far end of the half that goes away, must
+// survive the heal by moving to the merged wall.
+test('deleteWallAndHeal re-points a primary override on the removed half to the merged wall', () => {
+  const p = createPlan();
+  const a = addNode(p, v(0, 0));
+  const b = addNode(p, v(4000, 0));
+  const c = addNode(p, v(4000, 3000));
+  const host = addWall(p, a, b, 'tf140-larch', false);
+  addWall(p, b, c, 'tf140-larch', false);
+  const mid = splitWall(p, host, v(1500, 0));
+  const half = [...p.walls.values()].find(w => w.a === mid || w.b === mid)!;
+  const otherHalf = [...p.walls.values()].find(
+    w => w.id !== host && w.id !== half.id && (w.a === mid || w.b === mid),
+  )!;
+  p.primaryOverride.set(b, otherHalf.id);
+  const drawn = addWall(p, mid, addNode(p, v(1500, 2000)), 'partition-89', false);
+  deleteWallAndHeal(p, drawn);
+  expect(p.primaryOverride.get(b)).toBe(host);
+});
+
+// Bay sides run at 45°, and plans go through a save and reload between drawing and deleting; the
+// split point must still read as straight on so the side heals back into one wall.
+test('deleteWallAndHeal heals a split on a diagonal wall, also after a save and reload', () => {
+  const p = createPlan();
+  const a = addNode(p, v(0, 0));
+  const b = addNode(p, v(1300, 1300));
+  const side = addWall(p, a, b, 'tf140-larch', false);
+  const mid = splitWall(p, side, v(500, 520));
+  const drawn = addWall(p, mid, addNode(p, v(-1500, 2500)), 'partition-89', false);
+  const q = deserializePlan(serializePlan(p));
+  deleteWallAndHeal(q, drawn);
+  expect(q.walls.size).toBe(1);
+  expect(q.walls.get(side)).toMatchObject({a, b});
+});
+
+// Healing belongs to the user deleting a wall. A node drop merges through mergeNodes, which drops
+// zero-length walls as housekeeping; that must leave the node the user dropped onto in place.
+test('mergeNodes never heals away the node it merged onto', () => {
+  const p = createPlan();
+  const a = addNode(p, v(0, 0));
+  const m = addNode(p, v(1000, 0));
+  const b = addNode(p, v(2000, 0));
+  addWall(p, a, m, 'tf140-larch', false);
+  addWall(p, m, b, 'tf140-larch', false);
+  const c = addNode(p, v(1000, 5));
+  addWall(p, m, c, 'tf140-larch', false);
+  mergeNodes(p, m, c);
+  expect(p.nodes.has(m)).toBe(true);
+  expect(p.walls.size).toBe(2);
+});
+
+// Healing must never lay a wall on top of another: if a wall already joins the two far ends, the
+// merged wall would duplicate it, and two walls on one node pair break the solver's chains.
+test('deleteWallAndHeal keeps the corner when a wall already joins the far ends', () => {
+  const p = createPlan();
+  const a = addNode(p, v(0, 0));
+  const m = addNode(p, v(2000, 0));
+  const b = addNode(p, v(4000, 0));
+  addWall(p, a, b, 'tf140-larch', false);
+  addWall(p, a, m, 'tf140-larch', false);
+  addWall(p, m, b, 'tf140-larch', false);
+  const stub = addWall(p, m, addNode(p, v(2000, 2000)), 'tf140-larch', false);
+  deleteWallAndHeal(p, stub);
+  expect(p.nodes.has(m)).toBe(true);
+  const pairs = [...p.walls.values()].map(w => [w.a, w.b].sort().join('-'));
+  expect(new Set(pairs).size).toBe(pairs.length);
 });

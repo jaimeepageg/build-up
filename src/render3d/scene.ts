@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import type {Vec2} from '../geom2d/vec';
 
+/** The plan direction, from the target, that `focus` puts the camera in. */
+export const FOCUS_FROM: Vec2 = {x: -0.55, y: -0.95};
+
 export interface SceneCtx {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
@@ -21,16 +24,17 @@ export function createScene(container: HTMLElement): SceneCtx {
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xeef0f2);
+  // The same drafting grey as the plan, so the two views read as one sheet.
+  scene.background = new THREE.Color(0xe9ecee);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 500);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xc9c4ba, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(-8, 14, 10);
   scene.add(sun);
-  const grid = new THREE.GridHelper(40, 40, 0xc4c8ce, 0xd9dce0);
+  const grid = new THREE.GridHelper(40, 40, 0xc5cbd0, 0xd8dcdf);
   grid.position.y = -0.001;
   scene.add(grid);
 
@@ -64,7 +68,11 @@ export function createScene(container: HTMLElement): SceneCtx {
       const target = new THREE.Vector3(centre.x / 1000, 1.2, -centre.y / 1000);
       const r = size / 1000;
       controls.target.copy(target);
-      camera.position.set(target.x - 0.55 * r, target.y + 0.75 * r, target.z + 0.95 * r);
+      camera.position.set(
+        target.x + FOCUS_FROM.x * r,
+        target.y + 0.75 * r,
+        target.z - FOCUS_FROM.y * r,
+      );
       controls.update();
     },
   };

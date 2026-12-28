@@ -1,5 +1,5 @@
 import {v} from '../../src/geom2d/vec';
-import {createPlan, incidentWalls, nodePos} from '../../src/model/plan';
+import {createPlan, incidentWalls, nodePos, serializePlan} from '../../src/model/plan';
 import {sampleHouse} from '../../src/model/sample';
 import {type ChangeEvent, PlanController} from '../../src/plan/controller';
 import {sidesAgree} from '../../src/solver/frame';
@@ -166,6 +166,21 @@ test('a dragged node ignores its own walls when snapping', () => {
 });
 
 // A click is not a drag: selecting a node that is off the grid, or next to another node, must not
+// The app hands the controller each new solution, so a click on any drawn layer of a wall selects
+// it, not only a click near the location line.
+test("with a solution set, clicking a wall's plasterboard selects that wall", () => {
+  const plan = sampleHouse();
+  const c = new PlanController(plan, () => {});
+  c.solution = solveAll(plan);
+  const south = [...plan.walls.values()].find(w => w.a === 1)!.id;
+  // The plasterboard, on the inner face, is far from the location line on the structure's outer face.
+  const piece = c.solution.walls.get(south)!.zones[7][0];
+  const x = piece.reduce((s, p) => s + p.x, 0) / piece.length;
+  const y = piece.reduce((s, p) => s + p.y, 0) / piece.length;
+  click(c, x, y, 50);
+  expect(c.selection).toEqual({kind: 'wall', id: south});
+});
+
 // move or merge it. Only the selection changes.
 test('clicking a node selects it without moving or merging it', () => {
   const plan = makePlan(
@@ -452,4 +467,131 @@ test('setPlan clears the selection and any chain in progress', () => {
   expect(c.selection).toBeNull();
   expect(c.drawFrom).toBeNull();
   expect(c.hover).toBeNull();
+});
+
+// The panel's Delete wall button goes through the same path as the key, so both leave the
+// controller in the same state; with nothing selected it does nothing and says so.
+test('deleteSelected removes the selected wall and reports whether it did', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+    ],
+    [
+      [1, 2, 'tf140-larch'],
+      [2, 3, 'tf140-larch'],
+    ],
+  );
+  const events: ChangeEvent[] = [];
+  const c = new PlanController(plan, e => events.push(e));
+  expect(c.deleteSelected()).toBe(false);
+  click(c, 4000, 1500);
+  expect(c.deleteSelected()).toBe(true);
+  expect([...plan.walls.keys()]).toEqual([1]);
+  expect(c.selection).toBeNull();
+  expect(events.at(-1)).toEqual({kind: 'topology'});
+});
+
+// Undo records finished edits. A run's first click only places its start (splitting a wall if it
+// lands on one), so the app waits for the first wall: undoing a drawn wall then takes one step.
+test('startingChain is true only between the first click of a run and its first wall', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [4000, 0],
+    ],
+    [[1, 2, 'tf140-larch']],
+  );
+  const c = new PlanController(plan, () => {});
+  c.tool = 'draw';
+  expect(c.startingChain).toBe(false);
+  click(c, 2000, 0);
+  expect(c.startingChain).toBe(true);
+  click(c, 2000, 3000);
+  expect(c.startingChain).toBe(false);
+  click(c, 0, 3000);
+  expect(c.startingChain).toBe(false);
+  c.keyDown('Escape');
+  click(c, 4000, 0);
+  expect(c.startingChain).toBe(true);
+  c.keyDown('Escape');
+  expect(c.startingChain).toBe(false);
+});
+
+// Undo compares saved plans to tell an edit from no edit. A run abandoned after its first click
+// in empty space changed nothing, so the plan must serialize exactly as before, id counter included;
+// otherwise it records an empty undo step and throws away the redo steps.
+test('a run ended after one click in empty space leaves the plan exactly as it was', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [4000, 0],
+    ],
+    [[1, 2, 'tf140-larch']],
+  );
+  const before = serializePlan(plan);
+  const c = new PlanController(plan, () => {});
+  c.tool = 'draw';
+  click(c, 2000, 3000);
+  c.keyDown('Escape');
+  expect(serializePlan(plan)).toBe(before);
+});
+
+// The review's reproduction, through the controller as a user would do it: two runs laid along
+// the same line, a stub off the middle, then the stub deleted. No two walls may end up joining the
+// same pair of nodes, or the solver gives them layers running out to its band extension.
+test('deleting a stub off walls drawn along each other leaves no duplicate walls', () => {
+  const plan = createPlan();
+  const c = new PlanController(plan, () => {});
+  c.tool = 'draw';
+  click(c, 0, 0);
+  click(c, 4000, 0);
+  c.keyDown('Escape');
+  click(c, 0, 0);
+  click(c, 2000, 0);
+  click(c, 4000, 0);
+  c.keyDown('Escape');
+  click(c, 2000, 0);
+  click(c, 2000, 2000);
+  c.keyDown('Escape');
+  c.tool = 'select';
+  click(c, 2000, 1000);
+  expect(c.deleteSelected()).toBe(true);
+  const pairs = [...plan.walls.values()].map(w => [w.a, w.b].sort().join('-'));
+  expect(new Set(pairs).size).toBe(pairs.length);
+});
+
+// A drag whose release never arrives (another button released instead, or the browser cancelling
+// the pointer) must not stay live: otherwise the node follows the cursor with no button held, and
+// the next click anywhere moves it there.
+test('a new press, or cancelDrag, ends a drag whose release never came, leaving the node where it was dragged', () => {
+  const plan = makePlan(
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+    ],
+    [
+      [1, 2, 'tf140-larch'],
+      [2, 3, 'tf140-larch'],
+    ],
+  );
+  const c = new PlanController(plan, () => {});
+  c.gridOn = false;
+  c.pointerDown(v(4000, 3000), 50);
+  c.pointerMove(v(4500, 3500), 50);
+  expect(c.dragging).toBe(true);
+  c.pointerDown(v(9000, 9000), 50); // empty space, with no pointerUp before it
+  expect(c.dragging).toBe(false);
+  c.pointerMove(v(9000, 9000), 50);
+  c.pointerUp(v(9000, 9000), 50);
+  expect(nodePos(plan, 3)).toEqual(v(4500, 3500));
+
+  c.pointerDown(v(4500, 3500), 50);
+  c.pointerMove(v(5000, 3500), 50);
+  c.cancelDrag();
+  expect(c.dragging).toBe(false);
+  c.pointerMove(v(7000, 7000), 50);
+  expect(nodePos(plan, 3)).toEqual(v(5000, 3500));
 });

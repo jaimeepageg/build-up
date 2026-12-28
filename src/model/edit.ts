@@ -1,6 +1,6 @@
-import {type Vec2, add, dot, len, sub, lerp} from '../geom2d/vec';
+import {type Vec2, add, cross, dot, len, lerp, norm, sub} from '../geom2d/vec';
 import {getBuildUp} from './buildups';
-import {incidentWalls, newId, nodePos} from './plan';
+import {incidentWalls, newId, nodePos, otherNode} from './plan';
 import type {NodeId, Plan, Wall, WallId} from './types';
 
 // Editing operations. All of them mutate the plan in place.
@@ -54,6 +54,64 @@ export function deleteWall(plan: Plan, wallId: WallId): void {
     if (incidentWalls(plan, id).length === 0) {
       plan.nodes.delete(id);
       plan.primaryOverride.delete(id);
+    }
+  }
+}
+
+/**
+ * The user deleting a wall: deleteWall, then heal each end left with two walls. Only this path
+ * heals; mergeNodes deletes walls as housekeeping and must keep the node it merged onto.
+ */
+export function deleteWallAndHeal(plan: Plan, wallId: WallId): void {
+  const w = mustWall(plan, wallId);
+  deleteWall(plan, wallId);
+  for (const id of [w.a, w.b]) {
+    if (plan.nodes.has(id) && incidentWalls(plan, id).length === 2) {
+      healNode(plan, id);
+    }
+  }
+}
+
+/** Sine of the angle under which two walls through a node count as running straight on. */
+const STRAIGHT_SIN = 1e-6;
+
+/**
+ * Merge the two walls at a node back into one when that changes nothing about the shape: they run
+ * straight on, share a build-up and keep the exterior on the same side. This undoes the split left
+ * behind when a wall that joined mid-span is deleted. The lower id survives.
+ */
+function healNode(plan: Plan, nodeId: NodeId): void {
+  const [w1, w2] = incidentWalls(plan, nodeId).sort((x, y) => x.id - y.id);
+  if (w1.buildUp !== w2.buildUp) {
+    return;
+  }
+  if (extRightOfOutgoing(w1, nodeId) === extRightOfOutgoing(w2, nodeId)) {
+    return;
+  }
+  const near = otherNode(w1, nodeId);
+  const far = otherNode(w2, nodeId);
+  // A wall already joining the two far ends would be duplicated by the merge.
+  if (near === far || incidentWalls(plan, near).some(w => otherNode(w, near) === far)) {
+    return;
+  }
+  const p = nodePos(plan, nodeId);
+  const u1 = norm(sub(nodePos(plan, near), p));
+  const u2 = norm(sub(nodePos(plan, far), p));
+  if (Math.abs(cross(u1, u2)) > STRAIGHT_SIN || dot(u1, u2) > 0) {
+    return;
+  }
+  // w1 keeps its direction, only reaching further along it, so its flip still holds.
+  if (w1.a === nodeId) {
+    w1.a = far;
+  } else {
+    w1.b = far;
+  }
+  plan.walls.delete(w2.id);
+  plan.nodes.delete(nodeId);
+  plan.primaryOverride.delete(nodeId);
+  for (const [node, wall] of plan.primaryOverride) {
+    if (wall === w2.id) {
+      plan.primaryOverride.set(node, w1.id);
     }
   }
 }

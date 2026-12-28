@@ -1,0 +1,578 @@
+/*
+ * A drafting sheet: a graphite border strip above, white chrome around one drafting-grey drawing
+ * area, graphite ink, and a single violet accent kept for selection so it never reads as a material.
+ * Barlow is drawn from DIN lettering, the alphabet of technical drawings; the condensed cut sets
+ * headings, labels and dimensions the way they are lettered on a drawing.
+ */
+:root {
+  --sheet: #ffffff;
+  --drafting: #e9ecee;
+  --hairline: #c5cbd0;
+  --graphite: #1d2125;
+  --pencil: #5e676f;
+  --accent: #6a3fd1;
+  --error: #c62828;
+  --info: #b7791f;
+  --hover: #f2f4f5;
+  --strip-text: #e9ecee;
+  --strip-muted: #9aa3ab;
+  --strip-rule: rgba(233, 236, 238, 0.16);
+  --body: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --lettering: "Barlow Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font: 14px / 1.4 var(--body);
+  font-variant-numeric: tabular-nums;
+  color: var(--graphite);
+  background: var(--drafting);
+}
+#app {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr 228px;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Controls */
+/* Controls read their colours from variables, so the dark strip can restyle them by redefining them. */
+:root {
+  --control-fg: var(--graphite);
+  --control-bg: var(--sheet);
+  --control-line: var(--hairline);
+  --control-line-hover: var(--pencil);
+  --control-muted: var(--pencil);
+  --control-on-fg: #fff;
+  --control-on-bg: var(--graphite);
+}
+button,
+select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--control-fg);
+  background: var(--control-bg);
+  border: 1px solid var(--control-line);
+  border-radius: 2px;
+  cursor: pointer;
+}
+select:hover {
+  border-color: var(--control-line-hover);
+}
+select option {
+  color: var(--graphite);
+  background: var(--sheet);
+}
+button:disabled {
+  color: var(--control-muted);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+button.on {
+  color: var(--control-on-fg);
+  background: var(--control-on-bg);
+  border-color: var(--control-on-bg);
+}
+button:hover:not(:disabled, .on) {
+  border-color: var(--control-line-hover);
+}
+button.on:disabled {
+  color: var(--control-on-fg);
+  opacity: 1;
+  cursor: default;
+}
+.segmented {
+  display: inline-flex;
+}
+.segmented .seg + .seg {
+  margin-left: -1px;
+}
+input[type="range"] {
+  width: 64px;
+  margin: 0;
+  accent-color: var(--graphite);
+}
+input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--graphite);
+}
+output {
+  min-width: 6ch;
+  font-family: var(--lettering);
+  font-size: 13px;
+  font-weight: 500;
+}
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+kbd {
+  padding: 0 4px;
+  font-family: var(--lettering);
+  font-size: 11px;
+  line-height: 15px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.55;
+}
+button.danger {
+  color: var(--error);
+}
+button.danger:hover {
+  border-color: var(--error);
+}
+.dim {
+  color: var(--pencil);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Toolbar: the sheet's dark border strip; each half sits over the view it controls. */
+.toolbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  color: var(--strip-text);
+  background: var(--graphite);
+  --control-fg: var(--strip-text);
+  --control-bg: transparent;
+  --control-line: var(--strip-rule);
+  --control-line-hover: var(--strip-muted);
+  --control-muted: var(--strip-muted);
+  --control-on-fg: var(--graphite);
+  --control-on-bg: var(--strip-text);
+}
+.toolbar input {
+  accent-color: var(--strip-text);
+}
+/* Violet would vanish on graphite. */
+.toolbar :focus-visible {
+  outline-color: var(--strip-text);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: 6px;
+}
+.logo {
+  flex: none;
+  outline: 1px solid var(--strip-rule);
+}
+.history {
+  display: inline-flex;
+  gap: 4px;
+}
+.icon-btn {
+  justify-content: center;
+  width: 30px;
+  padding: 0;
+}
+/* Bars wrap onto a second line rather than clip when the window is narrow. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+.model-bar {
+  border-left: 1px solid var(--strip-rule);
+}
+.bar .group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--strip-muted);
+  font-size: 13px;
+}
+.bar .end {
+  margin-left: auto;
+}
+.wordmark {
+  font-family: var(--lettering);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.check {
+  cursor: pointer;
+}
+
+/* Views */
+.views {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+}
+.plan,
+.model {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.plan {
+  border-right: 1px solid var(--hairline);
+}
+.plan canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.view-label,
+.view-btn,
+.status,
+.section-card {
+  position: absolute;
+  z-index: 1;
+}
+/* Lettered on the sheet like a drawing's title tab. */
+.view-label {
+  top: 10px;
+  left: 12px;
+  padding: 1px 8px;
+  color: var(--strip-text);
+  background: var(--graphite);
+  font-family: var(--lettering);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+.view-btn {
+  top: 8px;
+  right: 10px;
+}
+.status {
+  bottom: 8px;
+  left: 12px;
+  margin: 0;
+  color: var(--pencil);
+  font-size: 12px;
+  pointer-events: none;
+}
+.section-card {
+  bottom: 12px;
+  left: 12px;
+  display: grid;
+  gap: 8px;
+  min-width: 280px;
+  padding: 10px 12px;
+  background: var(--sheet);
+  border: 1px solid var(--hairline);
+}
+.section-card.on {
+  border-color: var(--graphite);
+}
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--lettering);
+  font-size: 15px;
+  font-weight: 600;
+}
+.presets {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.params {
+  display: grid;
+  gap: 4px;
+}
+.params[hidden] {
+  display: none;
+}
+.params label {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--pencil);
+  font-size: 12px;
+}
+.params input[type="range"] {
+  width: 100%;
+}
+
+/* Panel: three columns under a graphite rule, like a title block. */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+  background: var(--sheet);
+  border-top: 1px solid var(--graphite);
+}
+.panel section {
+  min-height: 0;
+  padding: 10px 14px;
+  overflow-y: auto;
+}
+.panel section + section {
+  border-left: 1px solid var(--hairline);
+}
+.panel h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-family: var(--lettering);
+  font-size: 16px;
+  font-weight: 600;
+}
+/* Controls on the left, the build-up detail beside them; the detail drops below when narrow. */
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 28px;
+}
+.controls {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+/* Build-up detail, drawn like a construction detail. */
+.detail {
+  flex: none;
+  margin: 0;
+}
+.detail figcaption {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.detail-name {
+  font-family: var(--lettering);
+  font-size: 16px;
+  font-weight: 600;
+}
+.detail .total {
+  margin-left: auto;
+  color: var(--pencil);
+  font-family: var(--lettering);
+  font-size: 13px;
+}
+/* Only the outer drawing may overflow; each layer band clips its hatching to itself. */
+.detail > svg {
+  display: block;
+  overflow: visible;
+}
+.detail .leader {
+  fill: none;
+  stroke: var(--graphite);
+  stroke-width: 0.75;
+}
+.detail .leader-dot {
+  fill: var(--graphite);
+}
+.detail .cut {
+  fill: none;
+  stroke: var(--graphite);
+  stroke-width: 1.5;
+}
+.detail text {
+  dominant-baseline: middle;
+  font-family: var(--body);
+  font-size: 12px;
+  fill: var(--graphite);
+}
+.detail .layer-mm {
+  text-anchor: end;
+  font-family: var(--lettering);
+  font-size: 13px;
+  font-weight: 500;
+}
+.detail .side {
+  dominant-baseline: auto;
+  font-family: var(--lettering);
+  font-size: 11px;
+  fill: var(--pencil);
+}
+.panel p {
+  margin: 0 0 6px;
+}
+.tips {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--pencil);
+}
+.tips li + li {
+  margin-top: 4px;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--pencil);
+  font-size: 12px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.title-act {
+  height: 24px;
+  margin-left: auto;
+  font-family: var(--body);
+  font-size: 13px;
+  font-weight: 400;
+}
+.panel .corners-title {
+  margin: 0 0 4px;
+}
+.corners {
+  display: grid;
+  gap: 6px;
+}
+.corner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.corner .label {
+  min-width: 82px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Material key */
+/* Read down each column, so the order stays exterior to interior. */
+.keys {
+  columns: 2;
+  column-gap: 16px;
+}
+.key {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+  cursor: pointer;
+  break-inside: avoid;
+}
+.key input {
+  position: absolute;
+  opacity: 0;
+}
+.swatch {
+  flex: none;
+  outline: 1px solid rgba(29, 33, 37, 0.55);
+}
+/* Styled from the checkbox itself, so unticking shows at once without re-rendering the key. */
+.key:has(input:not(:checked)) {
+  color: var(--pencil);
+  text-decoration: line-through;
+}
+.key:has(input:not(:checked)) .swatch {
+  opacity: 0.25;
+}
+.key:has(input:focus-visible) .swatch {
+  outline: 2px solid var(--accent);
+}
+
+/* Warnings */
+.count {
+  padding: 0 6px;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--error);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.flags ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.flag {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: auto;
+  padding: 6px 8px 6px 24px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+}
+.flag:hover {
+  background: var(--hover);
+}
+.flag::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--error);
+}
+.flag.info::before {
+  border-radius: 0;
+  background: var(--info);
+  transform: rotate(45deg);
+}
+.flag b {
+  font-weight: 600;
+}
+.flag > span {
+  color: var(--pencil);
+  font-size: 12px;
+}
+
+@media (max-width: 960px) {
+  #app {
+    grid-template-rows: auto 1fr 260px;
+  }
+  .toolbar,
+  .views {
+    grid-template-columns: 1fr;
+  }
+  .model-bar {
+    border-top: 1px solid var(--strip-rule);
+    border-left: 0;
+  }
+  .plan {
+    border-right: 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .panel {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .panel section + section {
+    border-top: 1px solid var(--hairline);
+    border-left: 0;
+  }
+}

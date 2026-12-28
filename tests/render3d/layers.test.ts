@@ -61,6 +61,26 @@ test('dragging a bay front to nothing hides its layers without creating or remov
   expect(meshes.filter(m => m.visible).length).toBeLessThan(meshes.length); // the front wall's layers are now hidden
 });
 
+// The other way round: a plan loaded, or undone to, with a collapsed short wall has empty layers.
+// Dragging that wall longer must not create their meshes mid-drag either.
+test('dragging a collapsed bay front open shows its layers without creating meshes', () => {
+  const plan = bayPlan(100);
+  const root = new THREE.Group();
+  const layers = new LayerMeshes(root);
+  let sol = solveAll(plan);
+  layers.update(plan, sol, 'all', view());
+  const meshes = [...root.children];
+  const visibleBefore = meshes.filter(m => m.visible).length;
+  for (let x = 4250; x <= 5900; x += 50) {
+    moveNode(plan, 4, v(x, -600));
+    const r = solveIncremental(plan, sol, [4]);
+    sol = r.solution;
+    layers.update(plan, sol, r.changed, view());
+    expect(root.children).toEqual(meshes);
+  }
+  expect(meshes.filter(m => m.visible).length).toBeGreaterThan(visibleBefore);
+});
+
 test('peel and hidden materials toggle visibility only', () => {
   const plan = bayPlan(1800);
   const root = new THREE.Group();

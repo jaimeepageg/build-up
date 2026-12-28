@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type {Vec2} from '../geom2d/vec';
 import {clipByPlane} from '../geom3d/clip';
 import {type ConvexSolid, type Plane, type Vec3, prism} from '../geom3d/solid';
 import {toTriangles} from '../geom3d/triangulate';
@@ -59,16 +60,17 @@ export class LayerMeshes {
    * Fixed by setSection rather than recomputed on each update: the plane is placed from the plan's
    * centre, which a drag can move, and the walls a drag doesn't touch keep their old cut.
    */
-  private plane: Plane | null = null;
+  private currentPlane: Plane | null = null;
   private readonly planeQuad: THREE.Mesh;
 
   constructor(private readonly root: THREE.Group) {
     this.planeQuad = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({
-        color: 0x1e88e5,
+        // Graphite and faint: the hatched caps carry the section, the quad only places the plane.
+        color: 0x1d2125,
         transparent: true,
-        opacity: 0.08,
+        opacity: 0.05,
         side: THREE.DoubleSide,
         depthWrite: false,
         // Pushed back so it loses the depth test to the caps it is coplanar with, and only tints
@@ -82,16 +84,23 @@ export class LayerMeshes {
     this.root.add(this.planeQuad);
   }
 
-  /** Set the section plane (or none) and recut every wall. Call when the section parameters change. */
-  setSection(plan: Plan, sol: Solution, view: ViewState): void {
-    const centre = planCentre(plan);
-    this.plane = view.section ? sectionPlane(view.section, centre) : null;
+  /** The section plane the model is cut by, or null; the plan's section line should use this. */
+  get plane(): Plane | null {
+    return this.currentPlane;
+  }
+
+  /**
+   * Set the section plane (or none) and recut every wall. Call when the section parameters change.
+   * The plane is placed from `anchor`, which the caller keeps fixed while the plan is edited.
+   */
+  setSection(plan: Plan, sol: Solution, view: ViewState, anchor: Vec2 = planCentre(plan)): void {
+    this.currentPlane = view.section ? sectionPlane(view.section, anchor) : null;
     for (const m of this.hatches.values()) {
-      if (this.plane) {
-        setHatchPlane(m, this.plane);
+      if (this.currentPlane) {
+        setHatchPlane(m, this.currentPlane);
       }
     }
-    this.placePlaneQuad(plan, centre);
+    this.placePlaneQuad(plan, anchor);
     this.update(plan, sol, 'all', view);
   }
 
@@ -118,17 +127,25 @@ export class LayerMeshes {
         const key = `${id}:${z}`;
         const material = buildUp.layers.find(l => l.fn === ZONES[z])?.material;
         const pieces = wallSol.zones[z];
-        if (!material || !pieces.length) {
-          // Keep the mesh for when the layer comes back; applyView hides it.
+        if (!material) {
+          // The build-up has no layer here; only a build-up change, a full rebuild, brings one.
           const layer = this.info.get(key);
           if (layer) {
             layer.hasGeometry = false;
           }
           continue;
         }
+        if (!pieces.length) {
+          // Make the mesh now, empty and hidden, so a drag that grows this layer back creates
+          // nothing; an existing one is kept for the same reason.
+          const mesh = this.meshFor(key, material);
+          this.info.set(key, {wallId: id, zone: z, material, hasGeometry: false});
+          capOf(mesh).visible = false;
+          continue;
+        }
         const {bodyFaces, caps} = sectionPieces(
           pieces.map(p => prism(p, 0, plan.wallHeight)),
-          this.plane,
+          this.currentPlane,
         );
         const mesh = this.meshFor(key, material);
         this.info.set(key, {wallId: id, zone: z, material, hasGeometry: bodyFaces.length > 0});
@@ -172,7 +189,7 @@ export class LayerMeshes {
 
   /** The faint quad that shows where the plane is, centred near the plan and sized to cover it. */
   private placePlaneQuad(plan: Plan, centre: {x: number; y: number}): void {
-    const plane = this.plane;
+    const plane = this.currentPlane;
     this.planeQuad.visible = plane !== null;
     if (!plane) {
       return;
@@ -223,8 +240,8 @@ export class LayerMeshes {
     let m = this.hatches.get(id);
     if (!m) {
       m = createHatchMaterial(MATERIALS[id].color, MATERIALS[id].hatch);
-      if (this.plane) {
-        setHatchPlane(m, this.plane);
+      if (this.currentPlane) {
+        setHatchPlane(m, this.currentPlane);
       }
       this.hatches.set(id, m);
     }

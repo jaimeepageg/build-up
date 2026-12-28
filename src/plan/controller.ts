@@ -2,7 +2,7 @@ import {type Vec2, add, dist, sub, v} from '../geom2d/vec';
 import {
   addNode,
   addWall,
-  deleteWall,
+  deleteWallAndHeal,
   flipToMatch,
   mergeNodes,
   moveNode,
@@ -11,6 +11,7 @@ import {
 import {incidentWalls, nodePos, otherNode} from '../model/plan';
 import type {NodeId, Plan, WallId} from '../model/types';
 import {MIN_WALL_LEN} from '../solver/frame';
+import type {Solution} from '../solver/types';
 import {hitTest} from './hit';
 import {type SnapOpts, type SnapResult, snapPoint} from './snap';
 
@@ -38,10 +39,14 @@ export class PlanController {
   drawFrom: NodeId | null = null;
   gridOn = true;
   currentBuildUp = 'tf140-larch';
+  /** The latest solution, set by the app, so that clicks on a wall's drawn layers hit it. */
+  solution: Solution | null = null;
 
   private toolValue: 'select' | 'draw' = 'select';
   /** The wall the next drawn wall continues from, for flipToMatch. */
   private prevWall: WallId | null = null;
+  /** Whether the run being drawn has made a wall yet. */
+  private chainHasWall = false;
   private drag: Drag | null = null;
   private selectionAtPress: SelectionRef | null = null;
 
@@ -66,10 +71,12 @@ export class PlanController {
 
   setPlan(plan: Plan): void {
     this.plan = plan;
+    this.solution = null;
     this.selection = null;
     this.hover = null;
     this.drawFrom = null;
     this.prevWall = null;
+    this.chainHasWall = false;
     this.drag = null;
   }
 
@@ -77,8 +84,10 @@ export class PlanController {
     if (this.toolValue === 'draw') {
       return;
     }
+    // A press while a drag is still live means its release was lost: end it where it is.
+    this.cancelDrag();
     this.selectionAtPress = this.selection;
-    const hit = hitTest(this.plan, p, tolMm);
+    const hit = hitTest(this.plan, p, tolMm, this.solution ?? undefined);
     if (!hit) {
       this.selection = null;
       return;
@@ -100,7 +109,7 @@ export class PlanController {
     }
     const d = this.drag;
     if (!d) {
-      const hit = hitTest(this.plan, p, tolMm);
+      const hit = hitTest(this.plan, p, tolMm, this.solution ?? undefined);
       this.hover = hit ? this.snapForHit(hit, p) : null;
       return;
     }
@@ -148,25 +157,48 @@ export class PlanController {
     if (key === 'Escape') {
       this.endChain();
     } else if (key === 'Delete' || key === 'Backspace') {
-      const sel = this.selection;
-      if (sel?.kind === 'wall' && this.plan.walls.has(sel.id)) {
-        // The chain or drag may refer to this wall or the nodes deleteWall removes with it.
-        this.endChain();
-        this.drag = null;
-        deleteWall(this.plan, sel.id);
-        this.selection = null;
-        this.onChange({kind: 'topology'});
-      }
+      this.deleteSelected();
     }
   }
 
-  private grid(): number | null {
+  /** Delete the selected wall; returns false, changing nothing, if no wall is selected. */
+  deleteSelected(): boolean {
+    const sel = this.selection;
+    if (sel?.kind !== 'wall' || !this.plan.walls.has(sel.id)) {
+      return false;
+    }
+    // The chain or drag may refer to this wall or the nodes deleteWall removes with it.
+    this.endChain();
+    this.drag = null;
+    deleteWallAndHeal(this.plan, sel.id);
+    this.selection = null;
+    this.onChange({kind: 'topology'});
+    return true;
+  }
+
+  /** End a drag without its drop: the dragged node or wall stays where it was last moved. */
+  cancelDrag(): void {
+    this.drag = null;
+  }
+
+  /** A run has its start but no wall yet; its first wall and its start make one undo step. */
+  get startingChain(): boolean {
+    return this.drawFrom !== null && !this.chainHasWall;
+  }
+
+  /** Whether a node or wall is being dragged; a drag becomes one undo step when it ends. */
+  get dragging(): boolean {
+    return this.drag !== null;
+  }
+
+  /** The snap grid step in mm, or null when grid snapping is off. */
+  get snapGrid(): number | null {
     return this.gridOn ? GRID_MM : null;
   }
 
   private nodeDragSnapOpts(id: NodeId, tolMm: number): SnapOpts {
     return {
-      grid: this.grid(),
+      grid: this.snapGrid,
       tolMm,
       excludeNodes: new Set([id]),
       excludeWalls: new Set(incidentWalls(this.plan, id).map(w => w.id)),
@@ -179,7 +211,7 @@ export class PlanController {
    */
   private drawSnapOpts(tolMm: number): SnapOpts {
     if (this.drawFrom === null) {
-      return {grid: this.grid(), tolMm};
+      return {grid: this.snapGrid, tolMm};
     }
     return {
       ...this.nodeDragSnapOpts(this.drawFrom, tolMm),
@@ -205,7 +237,7 @@ export class PlanController {
       }
     } else {
       const raw = sub(p, d.press);
-      const g = this.grid();
+      const g = this.snapGrid;
       const delta = g ? v(Math.round(raw.x / g) * g, Math.round(raw.y / g) * g) : raw;
       for (const [id, start] of d.from) {
         const to = add(start, delta);
@@ -249,6 +281,7 @@ export class PlanController {
         flipToMatch(this.plan, from, this.prevWall),
       );
     this.drawFrom = to;
+    this.chainHasWall = true;
     this.onChange({kind: 'topology'});
   }
 
@@ -267,10 +300,15 @@ export class PlanController {
     const n = this.drawFrom;
     this.drawFrom = null;
     this.prevWall = null;
+    this.chainHasWall = false;
     // A chain ended after its first click leaves a node with no walls. There is no deleteNode
     // edit, and deleteWall only removes nodes it orphans, so remove it here.
     if (n !== null && this.plan.nodes.has(n) && incidentWalls(this.plan, n).length === 0) {
       this.plan.nodes.delete(n);
+      // Give back its id if it was the last one handed out, so the plan is as it was before.
+      if (n === this.plan.nextId - 1) {
+        this.plan.nextId = n;
+      }
       this.onChange({kind: 'topology'});
     }
   }
